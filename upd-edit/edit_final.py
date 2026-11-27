@@ -34,6 +34,8 @@ BG_STD  = 4.0
 INK = (30, 30, 30)
 
 arr = np.array(img)  # работаем на numpy, PIL draw только для рендера глифов
+# маска пикселей нового текста — чтобы восстановление подписей не лезло в буквы
+text_mask = np.zeros(arr.shape[:2], dtype=bool)
 
 def noisy_bg(h, w):
     base = np.tile(BG_MEAN, (h, w, 1)).astype(np.float32)
@@ -55,12 +57,12 @@ def put(text, x, y, sz=28, italic=False, anchor='la'):
     H = bbox[3]-bbox[1] + 2*pad
     canvas = Image.new('L', (W, H), 0)
     dc = ImageDraw.Draw(canvas)
-    # offset: нулевая точка bbox → (pad - bbox[0], pad - bbox[1])
     ox = pad - bbox[0]; oy = pad - bbox[1]
-    dc.text((ox, oy), text, font=f, fill=255, anchor=anchor)
-    # downscale c антилиасом + лёгкий блюр
+    # stroke_width=SS даёт +0.3..0.5 к весу на выходе — так же, как JPEG «толстит»
+    dc.text((ox, oy), text, font=f, fill=255, anchor=anchor,
+            stroke_width=max(1, SS//3), stroke_fill=255)
     canvas = canvas.resize((W//SS, H//SS), Image.LANCZOS)
-    canvas = canvas.filter(ImageFilter.GaussianBlur(radius=0.6))
+    canvas = canvas.filter(ImageFilter.GaussianBlur(radius=0.5))
     alpha = np.array(canvas).astype(np.float32) / 255.0
     # координаты вставки: (x,y) в исходных коодинатах — куда попал bbox[0]/bbox[1]
     # в супер-семпл. координатах левый-верх canvas находится в (x - pad/SS + bbox[0]/SS, ...)
@@ -79,6 +81,8 @@ def put(text, x, y, sz=28, italic=False, anchor='la'):
     a3 = alpha[..., None]
     region = region * (1 - a3) + ink * a3
     arr[y0:y1, x0:x1] = np.clip(region, 0, 255).astype(np.uint8)
+    # отмечаем, где лежит новый текст (с запасом) — для защиты от restore подписей
+    text_mask[y0:y1, x0:x1] |= alpha > 0.08
 
 # ============ ШАПКА ============
 wipe(745, 126, 1010, 158); put('5ДВК', 750, 128, sz=28)
@@ -128,7 +132,13 @@ is_sig = is_sig & (sig_val < 240)
 # Пиксели, где сейчас фон (не затронуты глифами)
 r_c = cur[:,:,0].astype(int); g_c = cur[:,:,1].astype(int); b_c = cur[:,:,2].astype(int)
 is_bg = (np.abs(r_c - BG_MEAN[0]) < 12) & (np.abs(g_c - BG_MEAN[1]) < 12) & (np.abs(b_c - BG_MEAN[2]) < 12)
-restore = is_sig & is_bg
+# расширяем маску текста на 2 пикселя, чтобы restore не лез вплотную к буквам
+from scipy.ndimage import binary_dilation
+try:
+    text_guard = binary_dilation(text_mask, iterations=2)
+except Exception:
+    text_guard = text_mask
+restore = is_sig & is_bg & (~text_guard)
 cur[restore] = orig[restore]
 
 img = Image.fromarray(cur)
