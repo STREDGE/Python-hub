@@ -305,7 +305,7 @@ final class Practice {
                 if (breathing) {
                     int cycle = index / (steps.size() / 6) + 1;
                     label = "Круг " + cycle + " из 6  ·  " + (second + 1) + " из " + p.seconds;
-                    String[] words = {p.title, "Два", "Три", "Четыре"};
+                    String[] words = {p.title + ", раз", "Два", "Три", "Четыре"};
                     a.say(words[second]);
                 } else if (manual) {
                     label = "Ощущение " + (p.pose + 1) + " из " + SENSES.length;
