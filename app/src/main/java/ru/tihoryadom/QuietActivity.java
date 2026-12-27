@@ -22,7 +22,7 @@ abstract class QuietActivity extends Activity {
     private final Handler clock=new Handler(Looper.getMainLooper());
     private FrameLayout stage;
     private Vault vault;
-    private boolean voice, ready, initialized, corrupt;
+    private boolean voice, ready, initialized, corrupt, hasChimes;
     private TextToSpeech speaker;
     private Button audio;
     abstract void help();
@@ -82,14 +82,17 @@ abstract class QuietActivity extends Activity {
             speaker.speak(words,TextToSpeech.QUEUE_FLUSH,null,"guide");
         }
     }
+    void enableChimes(){hasChimes=true;audioLabel();}
+    boolean soundEnabled(){return voice;}
     private void audioLabel(){
         if(audio!=null){
-            audio.setText(!voice?"Без звука":initialized&&!ready?"Текст":"Голос");
-            audio.setContentDescription(!voice?"Включить голос":initialized&&!ready?"Как настроить русский голос":"Выключить голос");
+            audio.setText(!voice?"Без звука":hasChimes?"Звук":initialized&&!ready?"Текст":"Голос");
+            if(hasChimes)audio.setContentDescription(voice?"Выключить звук":"Включить звук");
+            else audio.setContentDescription(!voice?"Включить голос":initialized&&!ready?"Как настроить русский голос":"Выключить голос");
         }
     }
     private void toggleAudio(){
-        if(initialized&&!ready){
+        if(initialized&&!ready&&!hasChimes){
             new AlertDialog.Builder(this).setTitle("Озвучивание")
                 .setMessage("Для подсказок нужен русский голос с работой без интернета. Установи его в настройках синтеза речи Android и открой приложение заново. Все шаги доступны текстом.")
                 .setPositiveButton("Понятно",null).show();
@@ -140,7 +143,7 @@ abstract class QuietActivity extends Activity {
     }
 
     void page(String title,Runnable goBack){
-        freeze();leave=null;back=goBack;
+        freeze();leave=null;hasChimes=false;back=goBack;
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(stage.getWindowToken(),0);
         if(stage.getChildCount()>1)stage.removeViewAt(1);
         LinearLayout shell=new LinearLayout(this);

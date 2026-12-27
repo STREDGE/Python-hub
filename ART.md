@@ -2,7 +2,7 @@
 
 Произведения находятся в общественном достоянии. Источник цифровых репродукций — Wikimedia Commons, PD-Art. Файлы JPEG шириной 1280 пикселей поставляются с приложением. Увеличение, метки и подсказки рисуются поверх картины на устройстве.
 
-В «Найди меня» чередуются первые пять работ. Поиск оттенков использует пять остальных. На каждой картине приложение берёт 8000 образцов, объединяет близкие цвета в группы и выбирает пять самых распространённых. Независимо от масштаба цвет определяется по изображению без меток. Нейтральные серые и слишком тёмные участки пропускаются.
+В «Найди меня» чередуются пять репродукций. Для «Цветов на картинке» используются отдельные оригинальные векторные иллюстрации с крупными однотонными предметами.
 
 ## Пьер Огюст Ренуар, «Две сестры (На террасе)», 1881. Чикагский институт искусств.
 
@@ -33,33 +33,3 @@ SHA-256 `131ac8fcd2bfb74a7c189c7956ebaef4295e22d3efdcfed7e950ad7fccaf31db`
 [Описание работы на Commons](https://commons.wikimedia.org/wiki/File:Auguste_Renoir_-_Young_Girls_at_the_Piano_-_Google_Art_Project.jpg) · [piano.jpg](https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Auguste_Renoir_-_Young_Girls_at_the_Piano_-_Google_Art_Project.jpg/1280px-Auguste_Renoir_-_Young_Girls_at_the_Piano_-_Google_Art_Project.jpg)
 
 SHA-256 `6a0febedfd57f4166e15ee1a32f94ab3eb396089670a6566e6e08e0cbed3b48f`
-
-## Винсент Ван Гог, «Красные виноградники в Арле», 1888. Государственный музей изобразительных искусств имени А. С. Пушкина, Москва.
-
-[Описание работы на Commons](https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Red_Vineyard_at_Arles_%281888%29.jpg) · [vineyard.jpg](https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Vincent_van_Gogh_-_Red_Vineyard_at_Arles_%281888%29.jpg/1280px-Vincent_van_Gogh_-_Red_Vineyard_at_Arles_%281888%29.jpg)
-
-SHA-256 `fe0bb4900f23042548b785ea7305e76d8fc910f44682f5117c8ff8df823f28bc`
-
-## Винсент Ван Гог, «Пшеничное поле с кипарисами», 1889. Метрополитен-музей, Нью-Йорк.
-
-[Описание работы на Commons](https://commons.wikimedia.org/wiki/File:Wheat-Field-with-Cypresses-%281889%29-Vincent-van-Gogh-Met.jpg) · [wheat.jpg](https://upload.wikimedia.org/wikipedia/commons/thumb/c/ce/Wheat-Field-with-Cypresses-%281889%29-Vincent-van-Gogh-Met.jpg/1280px-Wheat-Field-with-Cypresses-%281889%29-Vincent-van-Gogh-Met.jpg)
-
-SHA-256 `cf267dd98365ab89c3683c68ad042cf5ca9d3d221a0416d40927316064c2c739`
-
-## Винсент Ван Гог, «Ирисы», 1889.
-
-[Описание работы на Commons](https://commons.wikimedia.org/wiki/File:Irises-Vincent_van_Gogh.jpg) · [irises.jpg](https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Irises-Vincent_van_Gogh.jpg/1280px-Irises-Vincent_van_Gogh.jpg)
-
-SHA-256 `c96730a3467a604d225121857af27fe910dff4a63dc8556e23bb7afc3e04960b`
-
-## Винсент Ван Гог, «Мост Ланглуа в Арле», 1888.
-
-[Описание работы на Commons](https://commons.wikimedia.org/wiki/File:Vincent_Van_Gogh_0014.jpg) · [bridge.jpg](https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Vincent_Van_Gogh_0014.jpg/1280px-Vincent_Van_Gogh_0014.jpg)
-
-SHA-256 `90d1429298e292b4061695cd819e123378494b4e61ce7c132a924aa882e98872`
-
-## Винсент Ван Гог, «Ферма в Провансе», 1888.
-
-[Описание работы на Commons](https://commons.wikimedia.org/wiki/File:Farmhouse_in_Provence%2C_1888%2C_Vincent_van_Gogh%2C_NGA.jpg) · [farm.jpg](https://upload.wikimedia.org/wikipedia/commons/thumb/0/06/Farmhouse_in_Provence%2C_1888%2C_Vincent_van_Gogh%2C_NGA.jpg/1280px-Farmhouse_in_Provence%2C_1888%2C_Vincent_van_Gogh%2C_NGA.jpg)
-
-SHA-256 `0687931f0c5006585974010da82064cd4551defa37aa09d67a7479f4157a9a04`

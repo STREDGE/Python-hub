@@ -45,12 +45,12 @@ public final class MainActivity extends QuietActivity {
     };
     static final String[] IDS={"breath","ground","senses","body","move","colors","find","dog","garden","validate","joy","match3","needs","moment","digits"};
     static final String[] NAMES={"Подыши со мной","Заземление 5–4–3–2–1","Почувствовать опору",
-        "Отпустить напряжение","Немного движения","Цвета на картине","Найди меня","Щенок рядом",
+        "Отпустить напряжение","Немного движения","Цвета на картинке","Найди меня","Щенок рядом",
         "Зимний сад","Признать свои чувства","Маленькие шаги","Три в ряд","От эмоции к потребности","Сделать момент чуть легче","Найди цифру"};
     static final String[] DETAILS={"Ровный счёт и раскрывающийся цветок","От пяти вещей вокруг до одного вкуса",
         "Тепло, свежесть, звуки и прикосновения","Мягкое расслабление мышц","Пять движений с показом",
-        "Найти 15 оттенков на одной из пяти картин","Отыскать детали на пяти картинах","Погладить, покормить или поиграть",
-        "Выбрать уход для каждого растения","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут","Собрать девять групп без спешки","Понять, чего хочется и что может помочь","Выбрать посильное действие на сейчас","Отыскать одну цифру в сетке 9 × 9"};
+        "Найти яркие цвета на простом рисунке","Отыскать детали на пяти картинах","Погладить, покормить или поиграть",
+        "Выбрать уход для каждого растения","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут","Собрать девять групп без спешки","Понять, чего хочется и что может помочь","Выбрать посильное действие на сейчас","Пять раз найти цифру в сетке 9 × 9"};
     WallpaperSave pendingWallpaper;
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         if(WallpaperSave.result(this,requestCode,resultCode,data))return;
@@ -254,20 +254,23 @@ public final class MainActivity extends QuietActivity {
         else if(n==12||n==13)new Moments(this,n==12).step(0);
         else if(n==11)new Triples(this).open();
         else if(n==1||n==9)new Reflect(this).open(IDS[n]);
-        else if(n==5||n==6)new Gallery(this,n==5).open();
+        else if(n==5)new Coloring(this).open();
+        else if(n==6)new Gallery(this).open();
         else if(n==7||n==8)new Scenes(this).open(IDS[n]);
         else new Practice(this).open(IDS[n]);
 
     }
 
     void finishExercise(){
-        updateLog(-1,"",null,false);
-        page("Как ты сейчас?",this::choose);
         String[] questions={"Стало ли тебе хоть немного легче? Можно ответить как есть.",
             "Что сейчас в теле и в мыслях? Дай себе немного времени.",
             "Удалось ли хоть немного выдохнуть? Любой ответ здесь уместен."};
-        String question=questions[random.nextInt(questions.length)];
-        String kind=praise.care();
+        showFeedback(praise.care(), questions[random.nextInt(questions.length)]);
+    }
+
+    void showFeedback(String kind,String question){
+        updateLog(-1,"",null,false);
+        page("Как ты сейчас?",this::choose);
         heading(kind).setTag("praise");
         text(question);say(kind+" Как ты сейчас? "+question);
         int[] end={-1};

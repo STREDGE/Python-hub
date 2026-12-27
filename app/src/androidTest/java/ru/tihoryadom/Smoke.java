@@ -236,6 +236,7 @@ public final class Smoke extends Instrumentation {
                 check(find(a.box,"До 7   →   после 2")!=null,"Day detail");
             });
             screen("statistics", () -> click("Динамика тревоги и состояния"));
+            fiveDigits();
             screen("words", journal::words);
             screen("collection",()->click("Выбрать тёплые слова"));
             screen("keep words",()->{
@@ -312,41 +313,68 @@ public final class Smoke extends Instrumentation {
         check(ready[0],"Unmeasured painting");
     }
 
-    private void museum() throws Throwable {
-        String[] palettes={"vineyard","wheat","irises","bridge","farm"};
-        for(int p=0;p<palettes.length;p++){
-            Gallery colors = new Gallery(a,true);
-            screen("open colors "+p,colors::open);
-            check(colors.painting==Details.SETS.length+p,"Colour artwork rotation");
-            capture(palettes[p]);
-            float[] point=colors.shades.hint(0);
-            check(point!=null,"No dominant shade");
-            singleTap(colors.view,point[0],point[1]);
-            check(colors.shades.count[0]==1,"Dominant hue");
-            singleTap(colors.view,point[0],point[1]);
-            screen("color hit testing "+p,()->{
-                check(colors.shades.remaining()==14,"Duplicate counted");
-                for (int i=0; i<5; i++) {
-                    if(i>0)check(colors.shades.coverage(i)<=colors.shades.coverage(i-1),"Palette order");
-                    check(colors.shades.coverage(i)>70,"Colour too rare to tap");
-                    int left=Shades.GOAL[i]-colors.shades.count[i];
-                    for(int j=0;j<left;j++){
-                        int before=colors.shades.remaining();
-                        colors.hint();
-                        check(colors.view.performClick() && colors.shades.remaining()==before-1,"Unreachable hue "+i+" at "+j);
-                    }
-                    check(colors.shades.count[i]==Shades.GOAL[i],"Missing hue "+i);
-                }
-                check(colors.shades.remaining()==0, "Color set incomplete");
-            });
+    private void colorTap(ColoringPage page,int index){
+        View item=page.getChildAt(index);
+        float x=item.getLeft()+item.getWidth()*.5f, y=item.getTop()+item.getHeight()*.5f;
+        long t=android.os.SystemClock.uptimeMillis();
+        for(int action:new int[]{0,1}){
+            android.view.MotionEvent e=android.view.MotionEvent.obtain(t,t+action*24,action,x,y,0);
+            try{check(page.dispatchTouchEvent(e),"Colour did not receive tap");}
+            finally{e.recycle();}
         }
-        Gallery restart=new Gallery(a,true);
-        screen("new palette cycle",restart::open);
-        check(restart.painting==Details.SETS.length,"Palette cycle did not restart");
+    }
+
+    private void museum() throws Throwable {
+        short[] samples=Chime.preview();
+        java.nio.ByteBuffer pcm=java.nio.ByteBuffer.allocate(samples.length*2).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for(short sample:samples)pcm.putShort(sample);
+        check(samples.length==Chime.RATE*7/10,"Jingle duration");
+        String encoded=android.util.Base64.encodeToString(pcm.array(),android.util.Base64.NO_WRAP);
+        for(int i=0;i<encoded.length();i+=4096){
+            Bundle data=new Bundle();
+            data.putString("frame_chime",encoded.substring(i,Math.min(encoded.length(),i+4096)));
+            sendStatus(2,data);
+        }
+        String[] palettes={"meadow","underwater","toys","space","city"};
+        for(int p=0;p<palettes.length;p++){
+            Coloring colors=new Coloring(a);
+            screen("drawing "+p,colors::open);
+            check(colors.scene==p,"Drawing rotation");
+            capture(palettes[p]);
+            screen("silent miss",()->{
+                colorTap(colors.page,5);
+                check(colors.total==0 && colors.tones==0,"Incorrect colour made a sound");
+                colors.hint();
+                colorTap(colors.page,0);
+                check(colors.total==1 && colors.tones==1,"First correct touch");
+                colorTap(colors.page,0);
+                check(colors.total==1 && colors.tones==1,"Duplicate counted");
+            });
+            for(int i=1;i<15;i++){
+                int index=i;
+                screen("find object "+p+" / "+index,()->{
+                    colorTap(colors.page,index);
+                    check(colors.total==index+1 && colors.tones==index+1,"Missing object or musical response");
+                    check((a.box.findViewWithTag("success")!=null)==(index==14),"Praise timing");
+                });
+            }
+            if(p==0)capture("colordone");
+        }
+        Coloring restart=new Coloring(a);
+        screen("new drawing cycle",restart::open);
+        check(restart.scene==0,"Drawing cycle did not restart");
+        screen("change colour and mute",()->{
+            View root=a.getWindow().getDecorView();
+            find(root,"Звук").performClick();
+            click("0 / 1");
+            colorTap(restart.page,14);
+            check(restart.total==1 && restart.tones==0,"Manual colour or mute");
+            find(root,"Без звука").performClick();
+        });
         String[] scenes={"sisters","sea","peach","park","piano"};
         for (int i=0;i<=Details.SETS.length;i++) {
             int which=i%Details.SETS.length;
-            Gallery search=new Gallery(a,false);
+            Gallery search=new Gallery(a);
             screen("next painting "+which,search::open);
             check(search.painting==which,"Painting rotation");
             if(i==Details.SETS.length)break;
@@ -388,12 +416,68 @@ public final class Smoke extends Instrumentation {
         }
         // Leave immediately, alternating activities. Their queues are independent.
         for(int visit=1;visit<=5;visit++){
-            Gallery colors=new Gallery(a,true), details=new Gallery(a,false);
+            Coloring colors=new Coloring(a);
+            Gallery details=new Gallery(a);
             screen("reopen unfinished colours",colors::open);
             screen("reopen unfinished search",details::open);
-            check(colors.painting==Details.SETS.length+visit%5 && details.painting==visit%5,
+            check(colors.scene==visit%5 && details.painting==visit%5,
                 "Repeated an unfinished painting or shared a rotation");
         }
+    }
+
+    private void fiveDigits() throws Throwable {
+        screen("digit entry",()->a.before(14));
+        String[] id={""};
+        int[] size={0};
+        screen("digit session",()->{
+            click("7");
+            click("Начать");
+            JSONArray entries=a.entries();
+            size[0]=entries.length();
+            JSONObject item=entries.getJSONObject(size[0]-1);
+            id[0]=item.getString("session");
+            check("Найди цифру".equals(item.getString("name")),"Wrong exercise");
+        });
+        for(int i=0;i<5;i++){
+            int solved=i;
+            screen("digit number "+i,()->{
+                check(find(a.box,"Найдено "+solved+" из 5")!=null,"Missing counter");
+                ViewGroup grid=a.box.findViewWithTag("digit-grid");
+                int answer=Integer.parseInt(a.read("digitsLast").split(":")[1]);
+                grid.getChildAt((answer+1)%81).performClick();
+                check(find(a.box,"Найдено "+solved+" из 5")!=null,"Wrong answer counted");
+                grid.getChildAt(answer).performClick();
+                grid.getChildAt(answer).performClick();
+                check(a.entries().length()==size[0],"Duplicate session");
+                if(solved<4){
+                    check(find(a.box,"Найдено "+(solved+1)+" из 5")!=null,"Double credit");
+                    check(find(a.box,"Как ты сейчас?")==null,"Feedback too soon");
+                    click("Ещё одна сетка");
+                }
+            });
+        }
+        screen("after fifth finding",()->{
+            check(find(a.box,"Как ты сейчас?")!=null && a.box.findViewWithTag("praise")!=null,"No check-in");
+            check(find(a.box,"Ещё одна сетка")==null && a.box.findViewWithTag("digit-grid")==null,"Unexpected sixth grid");
+            for(String reply:new String[]{"Легче","Без изменений","Хуже","Трудно сказать","Пропустить и вернуться"})
+                check(find(a.box,reply)!=null,"Missing check-in option "+reply);
+        });
+        capture("five");
+        screen("store feedback",()->{
+            click("3");click("Легче");
+            JSONArray entries=a.entries();
+            JSONObject item=entries.getJSONObject(size[0]-1);
+            check(entries.length()==size[0] && id[0].equals(item.getString("session")) && !item.getBoolean("started")
+                && item.getInt("before")==7 && item.getInt("after")==3 && "Легче".equals(item.getString("change")),
+                "Incorrect digit outcome");
+        });
+        screen("finish early",()->{
+            a.before(14);click("Начать без оценки");
+            check(find(a.box,"Найдено 0 из 5")!=null,"Counter did not reset");
+            click("Завершить упражнение");click("Пропустить и вернуться");
+            JSONObject item=a.entries().getJSONObject(size[0]);
+            check(item.getInt("after")==-1 && item.getString("change").isEmpty(),"Skip fabricated a rating");
+        });
     }
 
     private void digitSearch() throws Throwable {

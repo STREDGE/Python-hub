@@ -31,7 +31,7 @@ adb shell wm dismiss-keyguard
 adb shell input keyevent 82
 adb install -t dist/Tiho-Ryadom.apk
 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-timeout 270 adb shell am instrument -w -r ru.tihoryadom.preview3.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt"
+timeout 270 adb shell am instrument -w -r ru.tihoryadom.preview4.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt"
 grep -v 'INSTRUMENTATION_STATUS: frame_' "$RUNNER_TEMP/result.txt" | tail -40
 if ! grep -q 'result=TIHO_OK' "$RUNNER_TEMP/result.txt"; then
     adb logcat -d -b crash | tail -100
@@ -39,8 +39,26 @@ if ! grep -q 'result=TIHO_OK' "$RUNNER_TEMP/result.txt"; then
     adb shell dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp=' || true
     exit 1
 fi
+# Preview the exact short PCM buffer used for correct selections.
+python3 - "$RUNNER_TEMP/result.txt" <<'PY'
+import base64,struct,sys,wave,cmath,math
+prefix=b'INSTRUMENTATION_STATUS: frame_chime='
+with open(sys.argv[1],'rb') as stream:
+    pcm=base64.b64decode(b''.join(line[len(prefix):].strip() for line in stream if line.startswith(prefix)),validate=True)
+rate=24000
+assert len(pcm)==33600
+samples=struct.unpack('<16800h',pcm)
+assert 1000<max(map(abs,samples))<17000 and samples[0]==samples[-1]==0
+for i,f in enumerate((523.251,659.255,783.991)):
+    window=samples[2400*i:2400*(i+1)]
+    strength=abs(sum(t*cmath.exp(-2j*math.pi*f*k/rate) for k,t in enumerate(window)))/len(window)
+    assert strength>1000
+with wave.open('dist/chime.wav','wb') as out:
+    out.setparams((1,2,rate,0,'NONE','not compressed'))
+    out.writeframes(pcm)
+PY
 python3 -m pip install -q pillow==11.3.0
-for name in home dog care garden game vineyard wheat irises bridge farm sisters sea peach park piano zoom digits praise outcomes calendar pause clarity wallpaper preview branch; do
+for name in home dog care garden game meadow underwater toys space city colordone sisters sea peach park piano zoom digits praise five outcomes calendar pause clarity wallpaper preview branch; do
     sed -n "s/^INSTRUMENTATION_STATUS: frame_$name=//p" "$RUNNER_TEMP/result.txt" | tr -d '\r\n' | base64 -d > "dist/$name.png"
     test -s "dist/$name.png"
     # Only the clean test installation with synthetic example data.

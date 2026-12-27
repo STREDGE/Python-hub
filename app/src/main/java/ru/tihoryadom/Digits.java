@@ -8,6 +8,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import java.util.Random;
 
 final class Digits {
     private static final String[] NUMBER = {"","единица","двойка","тройка","четвёрка","пятёрка","шестёрка","семёрка","восьмёрка","девятка"};
+    private static final int GOAL = 5;
     private static final int SIDE = 9, SIZE = SIDE * SIDE;
     // Each group contains only distractors resembling the corresponding numeral.
     private static final String[] SIMILAR = {
@@ -25,10 +27,10 @@ final class Digits {
     private final Random random = new Random();
     private final ArrayList<Integer> available = new ArrayList<>();
     private final int[] digits = new int[SIZE];
-    private int target, position = -1;
+    private int completed, target, position = -1;
     private boolean found, hinted;
     private Grid grid;
-    private TextView status;
+    private TextView status, progress;
     private Button hint, more;
 
     Digits(MainActivity activity) {
@@ -40,6 +42,7 @@ final class Digits {
     boolean found() { return found; }
 
     void open() {
+        completed = 0;
         available.clear();
         target = 0;
         position = -1;
@@ -52,7 +55,7 @@ final class Digits {
     }
 
     void next() {
-        if (!found) return;
+        if (!found || completed >= GOAL) return;
         start();
     }
 
@@ -106,10 +109,25 @@ final class Digits {
         }
 
         a.page("Найди цифру", a::choose);
-        TextView title = a.label("Ищем  " + target, 26);
+        LinearLayout row = new LinearLayout(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        a.add(row, -2);
+        TextView title = new TextView(a);
+        title.setText("Ищем  " + target);
+        title.setTextColor(QuietActivity.INK);
+        title.setTextSize(25);
+        row.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        progress = new TextView(a);
+        progress.setTextSize(16);
+        progress.setTextColor(0xff3c4b26);
+        progress.setPadding(a.dp(14),a.dp(6),a.dp(14),a.dp(6));
+        progress.setBackground(a.shape(QuietActivity.PALE,18,0xffffffff));
+        progress.setText("Найдено " + completed + " из " + GOAL);
+        row.addView(progress,-2,-2);
         title.setGravity(Gravity.CENTER);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         grid = new Grid();
+        grid.setTag("digit-grid");
         a.add(grid, -2);
         status = a.text("Коснись цифры " + target + ". Можно не торопиться.");
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -117,7 +135,7 @@ final class Digits {
         more = a.soft("Ещё одна сетка", this::next);
         more.setVisibility(View.GONE);
         a.button("Завершить упражнение", a::finishExercise);
-        a.say("Найди цифру " + target + " и коснись её. Можно не торопиться.");
+        a.say("Задание " + (completed+1) + " из пяти. Найди цифру " + target + " и коснись её. Можно не торопиться.");
     }
 
     private static int block(int i) {
@@ -151,6 +169,13 @@ final class Digits {
         String note;
         if (cell == position) {
             found = true;
+            completed++;
+            if (completed == GOAL) {
+                a.showFeedback("Все пять цифр найдены! " + a.praise.found(),
+                        "Помогло ли упражнение? Стало хоть немного легче?");
+                return;
+            }
+            progress.setText("Найдено " + completed + " из " + GOAL);
             for (int i = 0; i < SIZE; i++) {
                 grid.getChildAt(i).setEnabled(false);
                 grid.getChildAt(i).setAlpha(i == position ? 1f : .55f);
@@ -189,7 +214,7 @@ final class Digits {
                 t.setContentDescription("Ряд " + (i / SIDE + 1) + ", столбец "
                     + (i % SIDE + 1) + ". Цифра " + digits[i]);
                 t.setFocusable(true);
-                t.setOnClickListener(v -> tap(cell));
+                t.setOnClickListener(v -> { if (Grid.this == grid) tap(cell); });
                 addView(t, new LayoutParams(1, 1));
                 paint(i, block(i) % 2 == 0 ? QuietActivity.PALE : 0xfff5e9d2, 0);
             }
