@@ -27,14 +27,16 @@ adb shell getprop ro.build.version.release
 adb shell input keyevent 82
 adb install -t dist/Tiho-Ryadom.apk
 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-timeout 130 adb shell am instrument -w ru.tihoryadom.test/ru.tihoryadom.Smoke | tee "$RUNNER_TEMP/result.txt"
+timeout 130 adb shell am instrument -w -r ru.tihoryadom.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt"
+grep -v 'INSTRUMENTATION_STATUS: frame_' "$RUNNER_TEMP/result.txt" | tail -40
 if ! grep -q 'result=TIHO_OK' "$RUNNER_TEMP/result.txt"; then
     adb logcat -d -b crash | tail -100
     exit 1
 fi
 python3 -m pip install -q pillow==11.3.0
 for name in home dog garden game; do
-    adb pull "/sdcard/Android/data/ru.tihoryadom/files/$name.png" dist/
+    sed -n "s/^INSTRUMENTATION_STATUS: frame_$name=//p" "$RUNNER_TEMP/result.txt" | tr -d '\r\n' | base64 -d > "dist/$name.png"
+    test -s "dist/$name.png"
     # Only the four clean, pre-data screenshots from Smoke.
     python3 - "$name" <<'PY'
 import sys, base64, io

@@ -16,8 +16,7 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.File;
-import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -54,6 +53,16 @@ public final class Smoke extends Instrumentation {
                 if (id.equals("dog") || id.equals("garden")) capture(id);
             }
             screen("menu", a::choose);
+            screen("last option", () -> {
+                check(a.box.getChildAt(a.box.getChildCount()-1)==find(a.box,"Не хочу делать упражнения"),"Everyday must be last");
+                click("Не хочу делать упражнения");
+            });
+            screen("warmth", () -> click("Вода и тепло"));
+            screen("shower", () -> click("Прими тёплый душ комфортной температуры."));
+            screen("next idea", () -> click("Другая идея"));
+            screen("return to categories", () -> click("Все варианты"));
+            screen("single idea", () -> click("Предложи одну идею"));
+            screen("menu again", a::choose);
             screen("game menu", () -> a.before(11));
             screen("game", () -> click("Начать без оценки"));
             capture("game");
@@ -160,10 +169,14 @@ public final class Smoke extends Instrumentation {
             frame[0] = Bitmap.createBitmap(decor.getWidth(), decor.getHeight(), Bitmap.Config.ARGB_8888);
             decor.draw(new Canvas(frame[0]));
         });
-        File dir = getTargetContext().getExternalFilesDir(null);
-        check(dir != null, "No test image directory");
-        try (FileOutputStream stream = new FileOutputStream(new File(dir, name + ".png"))) {
+        try (ByteArrayOutputStream stream = new ByteArrayOutputStream()) {
             check(frame[0].compress(Bitmap.CompressFormat.PNG, 100, stream), "Image write failed");
+            String encoded = android.util.Base64.encodeToString(stream.toByteArray(),android.util.Base64.NO_WRAP);
+            for(int offset=0;offset<encoded.length();offset+=4096){
+                Bundle image=new Bundle();
+                image.putString("frame_"+name,encoded.substring(offset,Math.min(encoded.length(),offset+4096)));
+                sendStatus(2,image);
+            }
         } finally {
             frame[0].recycle();
         }

@@ -146,6 +146,8 @@ public final class MainActivity extends QuietActivity {
             if(n==9)heading("Время для себя");
             row(NAMES[n],DETAILS[n],()->before(n));
         }
+        heading("Если ничего не подошло");
+        button("Не хочу делать упражнения",()->new Everyday(this).open());
     }
 
     private int recommendation(){
