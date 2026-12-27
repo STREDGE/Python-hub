@@ -26,9 +26,30 @@ final class Scenes {
     private static final String[] TITLES = {
         "Щенок рядом", "Зимний сад"
     };
-    private static final String[] INTRO = {
-        "Проведи пальцем по шёрстке щенка или просто коснись его. Можно выбрать и другое занятие.",
-        "Выбери инструмент и коснись растения."
+    private static final String DOG_KEY = "dog.look.v1";
+    private static final String[] GREETINGS = {
+        "Рыжий щенок подставил щёку. Если хочется, погладь его пальцем.",
+        "За окном дождик. Может, покатаем мяч по коврику?",
+        "У щенка новый бантик. Можно мягко расчесать его шёрстку.",
+        "За окном уже луна. Если хочешь, помоги щенку устроиться на ночь.",
+        "Щенок вернулся с прогулки. Можно предложить ему немного воды."
+    };
+    // Back wall, glow, rug trim, rug, fur, markings, ears, bib and collar.
+    private static final int[][] PALETTES = {
+        {0xfff4dfb9,0xfffbeed9,0xff799183,0xff89a48c,0xffefb46f,0xffcd7941,0xff99532e,0xffffe8be,0xff446e68},
+        {0xffa4c3b9,0xfff4efca,0xffbc8153,0xffdb9c69,0xffc68a62,0xff985b40,0xff62372c,0xffffdfb7,0xffb54c39},
+        {0xffb6d4e5,0xfffff1cf,0xff54748a,0xff709caf,0xffffe4ae,0xffe6aa62,0xffb87239,0xfffff5df,0xff386577},
+        {0xff52587d,0xffc89489,0xff754f68,0xff95647d,0xffbdb9ac,0xff858288,0xff514b52,0xfff9ebce,0xff745067},
+        {0xfff5c2a8,0xfffbefd5,0xffa95e4e,0xffd98777,0xffdb9350,0xffb35d2c,0xff853c20,0xffffe0b0,0xff617b44}
+    };
+    private static final int[] TILT = {0,-10,8,-6,12};
+    private static final String GARDEN_INTRO = "Выбери инструмент и коснись растения.";
+    private static final String[] OBSERVATIONS = {
+        "Посмотри, как свет ложится на лепестки розы.",
+        "Если хочется, найди самый светлый лепесток пиона.",
+        "Присмотрись к золотистой серединке ромашки.",
+        "Можно сравнить оттенки зелени на листьях.",
+        "Какой из трёх цветков сегодня притягивает взгляд?"
     };
     private static final String[] DOG_ACTIONS = {
         "Погладить", "Покормить", "Дать воды", "Поиграть с мячом", "Уложить спать", "Расчесать"
@@ -72,7 +93,7 @@ final class Scenes {
     private Button replant;
     private LinearLayout toolRow;
     private TextView instruction;
-    private int round, armed, puppyTurns;
+    private int round, armed, puppyTurns, look;
     private int kind, selected, garden, action;
     private float phase = 1;
     private ValueAnimator motion;
@@ -91,11 +112,12 @@ final class Scenes {
         selected = action = armed = -1;
         puppyTurns = 0;
         phase = 1;
-        instruction = a.text(INTRO[kind-2]);
+        if (kind==2) look = advance(DOG_KEY,GREETINGS.length);
+        instruction = a.text(kind==2 ? GREETINGS[look] : GARDEN_INTRO);
         picture = new Picture();
         a.add(picture, kind == 2 ? 310 : -2);
         if (kind == 2) {
-            message = a.card("Щенок рядом. Можно просто посидеть вместе.");
+            message = a.card(look==0 ? "Можно просто посидеть рядом." : "Щенка можно погладить пальцем или просто побыть рядом.");
             picture.target(177, 154, 227, 247, "Погладить щенка");
             for (int i = 1; i < DOG_ACTIONS.length; i++) {
                 final int choice = i;
@@ -107,7 +129,7 @@ final class Scenes {
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         a.button("Завершить упражнение", a::finishExercise);
         a.onLeave(this::stopMotion);
-        a.say(instruction.getText().toString());
+        a.say(kind==2 ? GREETINGS[look] : instruction.getText()+(garden==511 ? ". " : " ")+message.getText());
     }
 
     private void answer(String text) {
@@ -135,8 +157,9 @@ final class Scenes {
     }
 
     private void openGarden() {
-        garden = loadNumber(GARDEN_KEY,512);
-        round = loadNumber(ROUND_KEY,6);
+        garden = loadNumber(GARDEN_KEY,512,0);
+        // Only a completely fresh bed rotates. Existing plants keep both mask and sequence.
+        round = garden==0 ? advance(ROUND_KEY,6) : loadNumber(ROUND_KEY,6,0);
         instruction.setTextSize(15);
         LinearLayout captions = row(4);
         toolRow = row(7);
@@ -183,7 +206,7 @@ final class Scenes {
             b.setOnClickListener(v -> chooseTool(i));
             toolRow.addView(b,cell());
         }
-        message = a.card(garden==511 ? BLOOMING : "Подписи подскажут, что нужно каждому цветку.");
+        message = a.card(gardenGreeting());
         message.setTextSize(15);
         message.setPadding(a.dp(12),a.dp(9),a.dp(12),a.dp(9));
         replant = a.soft("Посадить новые цветы", this::newGarden);
@@ -205,13 +228,38 @@ final class Scenes {
         return lp;
     }
 
-    private int loadNumber(String key,int limit) {
+    private int loadNumber(String key,int limit,int fallback) {
         try {
             int value = Integer.parseInt(a.read(key));
-            return value>=0 && value<limit ? value : 0;
+            return value>=0 && value<limit ? value : fallback;
         } catch (NumberFormatException ignored) {
-            return 0;
+            return fallback;
         }
+    }
+
+    private int advance(String key,int count) {
+        int value = (loadNumber(key,count,-1)+1)%count;
+        a.save(key,Integer.toString(value));
+        return value;
+    }
+
+    private String gardenGreeting() {
+        if (garden==0) return "Подписи подскажут, что нужно каждому цветку.";
+        if (garden==511) {
+            int note = advance("garden.bloom.v1",OBSERVATIONS.length);
+            return OBSERVATIONS[note]+" Все цветы останутся здесь.";
+        }
+        // Rotate the suggestion, skipping finished plants. The player can choose any pot.
+        int focus = loadNumber("garden.focus.v1",9,-1);
+        do { focus = (focus+1)%9; } while (wanted(focus%3)<0);
+        a.save("garden.focus.v1",Integer.toString(focus));
+        int pot = focus%3, tool = wanted(pot);
+        String note = switch (focus/3) {
+            case 0 -> HELP[tool];
+            case 1 -> "Если хочется, начни с этого цветка. "+HELP[tool];
+            default -> "Можно присмотреться к этому горшку. "+HELP[tool];
+        };
+        return PLANTS[pot]+". "+note;
     }
 
     private void newGarden() {
@@ -242,7 +290,7 @@ final class Scenes {
 
     private void refreshGarden() {
         boolean complete = garden==511;
-        instruction.setText(complete ? "Сад в цвету" : INTRO[1]);
+        instruction.setText(complete ? "Сад в цвету" : GARDEN_INTRO);
         replant.setVisibility(complete ? View.VISIBLE : View.GONE);
         toolRow.setVisibility(complete ? View.GONE : View.VISIBLE);
         for (int j=0; j<3; j++) {
@@ -514,8 +562,93 @@ final class Scenes {
             c.restore();
         }
 
+        private void backdrop(Canvas c) {
+            if (look==0) return;
+            if (look==1 || look==3) {
+                boolean night = look==3;
+                box(c,267,20,344,133,30,0xff896549);
+                box(c,271,24,340,129,28,0xfff8dab3);
+                box(c,276,29,335,124,25,night ? 0xff293951 : 0xff829da5);
+                if (night) {
+                    dot(c,316,52,13,0xffffe796);
+                    dot(c,321,48,11,0xff293951);
+                    sparkle(c,295,58,4,CREAM);
+                    sparkle(c,323,89,3,CREAM);
+                    curve(c,0,9,83,60,172,0,1.8f,0xff554b4a);
+                    for (int i=0;i<7;i++) {
+                        float x=8+i*25, t=x/172;
+                        float y=9*(1-t)*(1-t)+120*t*(1-t);
+                        line(c,x,y,x,y+7,1.3f,INK);
+                        dot(c,x,y+9,8,0x33ffeea6);
+                        dot(c,x,y+9,3.8f,0xffffeda8);
+                    }
+                } else {
+                    for (int row=0; row<5; row++) {
+                        for (int k=0;k<4;k++) {
+                            int x=289+k*12-row%2*4, y=42+row*16;
+                            line(c,x,y,x-3,y+7,1.6f,0xc0e4fcfa);
+                        }
+                    }
+                }
+                line(c,305,28,305,125,4,CREAM);
+                line(c,275,72,336,72,4,CREAM);
+                box(c,260,125,351,136,4,CREAM);
+            } else if (look==2) {
+                dot(c,294,57,25,0xfff5bc65);
+                oval(c,290,82,45,9,0,0xfffdf6e3);
+                oval(c,276,73,18,14,0,0xfffdf6e3);
+                oval(c,300,75,15,12,0,0xfffdf6e3);
+                oval(c,50,45,43,9,0,0xfffdf6e3);
+                oval(c,62,39,19,12,0,0xfffdf6e3);
+            } else {
+                box(c,272,27,343,119,4,0xff986a42);
+                box(c,277,32,338,114,2,CREAM);
+                curve(c,305,105,300,83,311,60,2,0xff567747);
+                oval(c,296,81,12,5,21,0xff91a264);
+                oval(c,314,91,11,5,-27,0xff527b4e);
+                for (int i=0;i<6;i++) oval(c,311,58,6,16,i*30,Color.WHITE);
+                dot(c,311,58,6,0xffde9d38);
+            }
+        }
+
+        private void collar(Canvas c,int color) {
+            box(c,122,160,227,191,15,color);
+            switch (look) {
+                case 1 -> {
+                    triangle(c,125,177,223,177,164,218,color);
+                    line(c,134,182,165,212,1.6f,0xffffdc8f);
+                    line(c,165,212,214,181,1.6f,0xffffdc8f);
+                    for (int i=0;i<5;i++) dot(c,149+i*11,186,2.1f,CREAM);
+                    dot(c,166,200,2.3f,CREAM);
+                }
+                case 2 -> {
+                    for (int side : new int[]{-1,1}) {
+                        oval(c,175+side*16,187,19,13,-side*18,0xff397382);
+                        oval(c,175+side*13,186,10,5,-side*20,0xff87bec0);
+                        line(c,175,190,175+side*13,206,7,0xff407484);
+                    }
+                    dot(c,175,188,9,0xff235363);
+                    dot(c,174,186,5,0xff83c4bf);
+                }
+                case 3 -> {
+                    dot(c,175,192,14,0xff493657);
+                    heart(c,175,192,.76f);
+                }
+                case 4 -> {
+                    for (int i=0;i<5;i++) oval(c,198,187,5,14,i*36,Color.WHITE);
+                    dot(c,198,187,6,0xffe6a333);
+                }
+                default -> {
+                    dot(c,175,193,10,0xffde9c36);
+                    dot(c,175,192,7,0xffffd272);
+                }
+            }
+        }
+
         private void puppy(Canvas c) {
-            sky(c,0xfff4dfb9,0xfffbeed9);
+            int[] palette = PALETTES[look];
+            sky(c,palette[0],palette[1]);
+            backdrop(c);
             box(c,0,200,360,320,0,0xffdcaf82);
             box(c,0,192,360,203,0,0xffbc8b66);
             for (int j=0; j<4; j++) line(c,0,222+j*31,360,222+j*31,1,0xffc8956f);
@@ -525,15 +658,25 @@ final class Scenes {
             }
             box(c,9,129,58,185,10,0xffab684e);
             box(c,5,128,62,140,3,0xffc47a57);
-            oval(c,177,262,156,47,0,0xff799183);
-            oval(c,177,261,148,41,0,0xffb1c19b);
-            oval(c,177,261,140,35,0,0xff89a48c);
+            oval(c,177,262,156,47,0,palette[2]);
+            oval(c,177,261,148,41,0,0xfff1d8ae);
+            oval(c,177,261,140,35,0,palette[3]);
+            if (look!=0) {
+                for (int i=0;i<13;i++) {
+                    int x=57+i*20;
+                    float y=291-(x-177)*(x-177)*.00115f;
+                    if (look%2==0) oval(c,x,y,5,1.9f,i%2==0?25:-25,0xdffff1c3);
+                    else dot(c,x,y,2.3f,0xdffff1c3);
+                }
+            }
             oval(c,179,255,105,23,0,0x32663415);
             float happy = stroking ? 1 : wave(phase*3.14159f);
             float wag = action == 4 ? 0 : 17*happy*wave(phase*28);
             float sleep = action == 4 ? phase : 0;
-            int caramel=0xffcd7941, light=0xffefb46f, milk=0xffffe8be;
+            int caramel=palette[5], light=palette[4], milk=palette[7];
             c.save();
+            boolean reflected = look==1 || look==3;
+            if (reflected) { c.translate(350,0); c.scale(-1,1); }
             c.translate(0, sleep*54);
             c.scale(1,1-sleep*.21f);
             curve(c,223,231,275+wag,241,276+wag,177,25,caramel);
@@ -548,16 +691,16 @@ final class Scenes {
                     line(c,175+side*32+k*7,261,175+side*32+k*7,267,1.8f,0xffdcad7b);
                 }
             }
-            box(c,122,160,227,191,15,0xff446e68);
-            dot(c,175,193,10,0xffde9c36);
-            dot(c,175,192,7,0xffffd272);
+            collar(c,palette[8]);
             float nod = action==1 || action==2 ? happy*(13+5*wave(phase*26)) : sleep*30;
             c.save();
             c.translate(175,106+nod);
-            c.rotate(stroking ? (fingerX-175)*.09f : (action==3 ? -9 : 8)*happy+sleep*10);
+            float tilt = TILT[look]*(1-sleep);
+            c.rotate(stroking ? (fingerX-175)*(reflected ? -.09f : .09f)
+                    : tilt+(action==3 ? -9 : 8)*happy+sleep*10);
             for (int side : new int[]{-1,1}) {
-                oval(c,side*71,0,29,53,-28*side+wag*.6f,0xff99532e);
-                oval(c,side*79,6,17,37,-25*side+wag*.6f,0xffb86533);
+                oval(c,side*71,0,29,look==1 ? 62 : 53,-28*side+wag*.6f,palette[6]);
+                oval(c,side*79,6,17,look==1 ? 43 : 37,-25*side+wag*.6f,caramel);
             }
             oval(c,0,0,77,68,0,light);
             oval(c,32,-8,28,39,-4,caramel);
@@ -568,9 +711,9 @@ final class Scenes {
                 if (action==4 || stroking || ((action==0 || action==5) && happy>.24f)) {
                     curve(c,x-11,6,x,14,x+11,6,4,INK);
                 } else {
-                    float look = action==3 ? 3*wave(phase*9) : 0;
-                    oval(c,x+look,4,8,10,0,INK);
-                    dot(c,x-2+look,0,2.7f,Color.WHITE);
+                    float gaze = action==3 ? 3*wave(phase*9) : 0;
+                    oval(c,x+gaze,4,8,10,0,INK);
+                    dot(c,x-2+gaze,0,2.7f,Color.WHITE);
                 }
                 oval(c,x,-16,9,3,side*12,milk);
                 oval(c,x*1.35f,22,12,5,side*7,0x80e98c74);
