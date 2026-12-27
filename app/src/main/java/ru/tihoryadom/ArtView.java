@@ -75,7 +75,14 @@ final class ArtView extends View {
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
-        offsetX = offsetY = 0;
+        // The instruction may reflow as the target changes in full-screen mode.
+        // Preserve the same centre in artwork coordinates across viewport changes.
+        float cx = image.isEmpty() ? .5f : (oldW*.5f-image.left)/image.width();
+        float cy = image.isEmpty() ? .5f : (oldH*.5f-image.top)/image.height();
+        if (hintX >= 0 && hintY >= 0) { cx = hintX; cy = hintY; }
+        float fit = Math.min((float) w/art.getWidth(), (float) h/art.getHeight());
+        offsetX = (.5f-cx)*art.getWidth()*fit*scale;
+        offsetY = (.5f-cy)*art.getHeight()*fit*scale;
         layoutImage();
     }
 

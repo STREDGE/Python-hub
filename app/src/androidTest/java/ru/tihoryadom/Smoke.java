@@ -79,6 +79,10 @@ public final class Smoke extends Instrumentation {
                 click("Удобрение");click("Роза");
                 check(a.read("garden.v1").equals("2"),"Garden did not change");
             });
+            screen("unfinished garden",()->{
+                new Scenes(a).open("garden");
+                check(a.read("garden.v1").equals("2") && a.read("garden.order.v1").equals("1"),"Lost partial garden");
+            });
             museum();
             digitSearch();
             screen("menu", a::choose);
@@ -162,6 +166,16 @@ public final class Smoke extends Instrumentation {
             screen("skip need",()->{
                 click("Пропустить шаг");
                 check(find(a.box,action[3])==null,"Old advice on skip");
+            });
+            screen("save chosen need",()->{
+                a.onBackPressed();
+                click("Ясности");
+                click("Сохранить для встречи и завершить");
+                JSONArray entries=a.entries();
+                String note=entries.getJSONObject(entries.length()-1).getString("note");
+                check(note.contains("Что хочется прояснить?") && note.contains(action[3])
+                    && !note.contains(action[0]) && !note.contains(action[1])
+                    && !note.contains(action[2]),"Saved unrelated guidance");
             });
             screen("rating", () -> {
                 a.page("Проверка", a::home);
@@ -277,11 +291,25 @@ public final class Smoke extends Instrumentation {
     private void singleTap(ArtView view, float x, float y) throws Throwable {
         CountDownLatch delay=new CountDownLatch(1);
         ui(()->{
+            check(view.screenX(x)>=0 && view.screenX(x)<view.getWidth()
+                    && view.screenY(y)>=0 && view.screenY(y)<view.getHeight(),"Target outside painting viewport");
             artTap(view,x,y);
             view.postDelayed(delay::countDown,android.view.ViewConfiguration.getDoubleTapTimeout()+45L);
         });
         check(delay.await(4,TimeUnit.SECONDS),"No tap callback");
         waitForIdleSync();
+    }
+
+    private void awaitPainting(ArtView view) throws Throwable {
+        boolean[] ready = {false};
+        long until = android.os.SystemClock.uptimeMillis()+6000;
+        while(!ready[0] && android.os.SystemClock.uptimeMillis()<until){
+            waitForIdleSync();
+            ui(()-> ready[0]=view.isAttachedToWindow() && view.isLaidOut()
+                && view.getWidth()>0 && view.getHeight()>0 && !view.getRootView().isLayoutRequested());
+            if(!ready[0])android.os.SystemClock.sleep(24);
+        }
+        check(ready[0],"Unmeasured painting");
     }
 
     private void museum() throws Throwable {
@@ -332,6 +360,7 @@ public final class Smoke extends Instrumentation {
                 check(search.view.zoomLevel()==1f && search.step==0,"Double tap reset failed");
                 click("Увеличить");
             });
+            awaitPainting(search.view);
             ui(()->{
                 check(search.viewer.isShowing() && search.view.zoomLevel()==2f,"Fullscreen zoom");
                 check((search.viewer.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE)!=0,"Secure picture");
@@ -346,6 +375,7 @@ public final class Smoke extends Instrumentation {
             for(Details d:Details.SETS[which]){
                 int before=search.step;
                 screen("show detail "+d.name,()->{search.hint();search.hint();});
+                awaitPainting(search.view);
                 if(which==0 && before==0)capture("zoom",search.view.getRootView());
                 singleTap(search.view,d.x,d.y);
                 check(search.step==before+1, "Zoomed target "+d.name);
@@ -355,6 +385,14 @@ public final class Smoke extends Instrumentation {
                     screen("return to painting",()->check(search.view.getParent()==a.box && search.step==1,"Lost painting"));
                 }
             }
+        }
+        // Leave immediately, alternating activities. Their queues are independent.
+        for(int visit=1;visit<=5;visit++){
+            Gallery colors=new Gallery(a,true), details=new Gallery(a,false);
+            screen("reopen unfinished colours",colors::open);
+            screen("reopen unfinished search",details::open);
+            check(colors.painting==Details.SETS.length+visit%5 && details.painting==visit%5,
+                "Repeated an unfinished painting or shared a rotation");
         }
     }
 

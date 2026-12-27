@@ -114,8 +114,9 @@ final class Moments {
 
     private void keep(){
         StringBuilder note=new StringBuilder(title);
+        int branch=needs ? match(answers[2]) : -1;
         for(int i=0;i<4;i++)if(!answers[i].isEmpty())
-            note.append("\n\n").append(prompts[i]).append("\n").append(answers[i]);
+            note.append("\n\n").append(i==3 && branch>=0 ? QUESTION[branch] : prompts[i]).append("\n").append(answers[i]);
         if(note.length()==title.length()){
             a.toast("Для записи нужно хотя бы одно слово. Можно закончить без записи.");return;
         }
