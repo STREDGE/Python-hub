@@ -1,0 +1,93 @@
+name: Import ECC skills
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-ecc.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      ECC_SHA: 88e768f5966094ce7ee163d205ce61c0a566ae31
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: project
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: affaan-m/ECC
+          ref: ${{ env.ECC_SHA }}
+          path: ecc
+          persist-credentials: false
+          sparse-checkout: |
+            skills
+            .agents/skills
+      - name: Import official skills, preserving project skills
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C ecc rev-parse HEAD)" = "$ECC_SHA"
+          cd project/.agents
+          sha256sum --strict --check ECC.sha256 --quiet
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import shutil
+          from pathlib import Path
+
+          upstream = Path('../../ecc')
+          target = Path('skills')
+          manifest = Path('ECC.sha256')
+          old = {line.split('  ', 1)[1] for line in manifest.read_text().splitlines()}
+          if target.is_symlink() or any(p.is_symlink() for p in target.rglob('*')):
+              raise SystemExit('Unexpected link in project skills')
+          selected = {}
+          for base in (upstream/'skills', upstream/'.agents/skills'):
+              if base.is_symlink() or any(p.is_symlink() for p in base.rglob('*')):
+                  raise SystemExit(f'Unexpected link under {base}')
+              entries = sorted(base.glob('*/SKILL.md'))
+              print(f'{base}: {len(entries)} entries')
+              for entry in entries:
+                  selected.setdefault(entry.parent.name, entry.parent)
+          assert selected and all((p/'SKILL.md').stat().st_size for p in selected.values())
+          records = {}
+          for name, folder in sorted(selected.items()):
+              dest = target / name
+              if dest.exists() and str(dest/'SKILL.md') not in old:
+                  raise SystemExit(f'Project skill conflict: {name}')
+              for source in sorted(folder.rglob('*')):
+                  if not source.is_file():
+                      continue
+                  output = dest / source.relative_to(folder)
+                  if output.exists() and str(output) not in old:
+                      raise SystemExit(f'File conflict: {output}')
+                  output.parent.mkdir(exist_ok=True, parents=True)
+                  shutil.copy(source, output)
+                  records[str(output)] = hashlib.sha256(source.read_bytes()).hexdigest()
+          if old - records.keys():
+              raise SystemExit('Review removed upstream files before updating')
+          manifest.write_text(''.join(f'{digest}  {path}\n' for path, digest in sorted(records.items())))
+          shutil.copyfile(upstream/'LICENSE', 'ECC-LICENSE')
+          count = len(selected)
+          print(f'Imported {count} skills, {len(records)} files')
+          summary = f'ECC {os.environ["ECC_SHA"]}: {count} skills, {len(records)} files'
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as report:
+              print(summary, file=report)
+          PY
+          sha256sum --strict --check --quiet ECC.sha256
+      - name: Publish verified import
+        working-directory: project
+        run: |
+          git add -f -- .agents/skills .agents/ECC.sha256 .agents/ECC-LICENSE
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "chore: sync all ECC skills from $ECC_SHA"
+          git push origin HEAD:main
