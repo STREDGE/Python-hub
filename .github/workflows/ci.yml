@@ -19,20 +19,35 @@ jobs:
 
       - name: Check ECC skill files
         working-directory: .agents
-        run: sha256sum --strict --check ECC.sha256
+        run: |
+          sha256sum --strict --check --quiet ECC.sha256
+          echo "Verified $(grep -c '/SKILL.md$' ECC.sha256) ECC skills" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Find project code and tests
+        id: project
+        shell: bash
+        run: |
+          git ls-files -z -- '*.py' ':(exclude).agents/**' > "$RUNNER_TEMP/python-files"
+          if [[ -s "$RUNNER_TEMP/python-files" ]]; then echo "python=true" >> "$GITHUB_OUTPUT"; fi
+          while IFS= read -r -d '' file; do
+            case "${file##*/}" in
+              test_*.py|*_test.py) echo "tests=true" >> "$GITHUB_OUTPUT"; break ;;
+            esac
+          done < "$RUNNER_TEMP/python-files"
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.project.outputs.python == 'true'
         with:
           python-version: '3.12'
 
       - name: Check Python syntax
-        if: hashFiles('**/*.py') != ''
-        run: git ls-files -z -- '*.py' | xargs -0 -r python -m py_compile
+        if: steps.project.outputs.python == 'true'
+        run: xargs -0 -r python -m py_compile -- < "$RUNNER_TEMP/python-files"
 
       - name: Run pytest
-        if: hashFiles('**/test_*.py', '**/*_test.py') != ''
+        if: steps.project.outputs.tests == 'true'
         run: |
           if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
           if [ -f requirements-dev.txt ]; then python -m pip install -r requirements-dev.txt; fi
           python -m pip install pytest
-          python -m pytest -q
+          python -m pytest -q --ignore=.agents
