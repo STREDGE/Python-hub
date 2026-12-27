@@ -4,34 +4,38 @@ on:
     branches: [main]
     paths: ['.github/workflows/museum.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   museum:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: python3 -m pip install -q pillow==11.3.0
-      - name: Check paintings, attribution and usable resolution
+      - name: Store verified reproductions
         run: |
           python3 -u - <<'PY'
-          import urllib.request as req, re, html, io, base64, hashlib
-          from PIL import Image
-          def get(url):
-              return req.urlopen(req.Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=15).read(24000000)
-          def fetch(src, name):
-              print(src)
-              for host in ['upload','thumb']:
-                url='https://'+host+'.wikimedia.org/wikipedia/commons/thumb/'+src+'/1280px-'+src.split('/')[-1]
-                try:
-                  raw=get(url);im=Image.open(io.BytesIO(raw));print(url, im.size,hashlib.sha256(raw).hexdigest())
-                  im.thumbnail((570,680))
-                  small=io.BytesIO();im.save(small,format='JPEG',quality=78)
-                  print('PREVIEW_'+name+'='+base64.b64encode(small.getvalue()).decode())
-                  return
-                except Exception as e: print(e)
-          fetch('0/0b/Vincent_van_Gogh_-_The_Bedroom_-_Google_Art_Project.jpg','room')
-          page=get('https://en.wikipedia.org/wiki/Arnolfini_Portrait').decode()
-          photos=re.findall(r'<img[^>]+src="[^"]*?commons/thumb/([^/]+/[^/]+/[^/"]+\.jpg)/',page, re.I)
-          print(photos[:6])
-          fetch(photos[0],'portrait')
+          from urllib.request import urlopen,Request
+          from pathlib import Path
+          import hashlib,io,colorsys
+          from PIL import Image,ImageStat
+          target=Path('app/src/main/assets')
+          target.mkdir(exist_ok=True,parents=True)
+          for name,url,sha in [('bedroom','https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/Vincent_van_Gogh_-_The_Bedroom_-_Google_Art_Project.jpg/1280px-Vincent_van_Gogh_-_The_Bedroom_-_Google_Art_Project.jpg','7c9cf0f4933684baad328bee0442ce5a8201a8b1cb33abeaea85b2a9227c97ed'),
+                               ('arnolfini','https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/The_Arnolfini_portrait_%281434%29.jpg/1280px-The_Arnolfini_portrait_%281434%29.jpg','4014314a2f2dd0c14daa1d642c3e71fd281715019794db5b7c6c7831c397f0df')]:
+              with urlopen(Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=30) as f:
+                  raw=f.read(12000000)
+              assert hashlib.sha256(raw).hexdigest()==sha
+              (target/(name+'.jpg')).write_bytes(raw)
+          im=Image.open(target/'bedroom.jpg').convert('RGB')
+          for x,y in [(319,180),(305,192),(324,200),(304,211),(322,217),(311,226),(328,237),(320,242),(302,202),(312,183),(325,189),(317,208),(318,231),(327,219),(297,212),(90,13),(552,119),(228,128),(254,163),(157,112),(180,290),(260,259),(290,340),(192,98),(47,268),(388,205),(103,78),(368,139),(23,360)]:
+              a,b=int(x*im.width/570),int(y*im.height/445)
+              rgb=ImageStat.Stat(im.crop((a-3,b-3,a+4,b+4))).mean
+              h,s,v=colorsys.rgb_to_hsv(*(i/255 for i in rgb))
+              print('point',x,y,list(map(round,rgb)),[round(h*360),round(s*100),round(v*100)])
           PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/bedroom.jpg app/src/main/assets/arnolfini.jpg
+          git commit -m "art: bundle two verified public-domain paintings for offline use"
+          git push origin HEAD:main
