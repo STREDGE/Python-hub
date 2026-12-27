@@ -1,0 +1,55 @@
+name: Source museum reproduction
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/museum.yml']
+permissions:
+  contents: write
+jobs:
+  museum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: python3 -m pip install -q pillow==11.3.0
+      - name: Verify source and archive public-domain artwork
+        run: |
+          python3 - <<'PY'
+          from urllib.request import urlopen,Request
+          from pathlib import Path
+          import json,hashlib,io,base64
+          from PIL import Image
+          def get(url):
+              print(url)
+              with urlopen(Request(url,headers={'User-Agent':'TihoArt/1.0 (Android public-domain art study)'}),timeout=30) as f:
+                  return f.read(12_000_000)
+          for suffix in ['?fields=id,title,image_id,is_public_domain,artist_title,date_display,credit_line','']:
+              try:
+                  info=json.loads(get('https://api.artic.edu/api/v1/artworks/28560'+suffix))['data']
+                  break
+              except Exception as error: print(error)
+          assert info['id']==28560 and info['is_public_domain'] and 'Gogh' in info['artist_title'] and 'Bedroom' in info['title']
+          for name in ('id','image_id','title','artist_title','date_display','credit_line'):print(name,info[name])
+          for width in [1686,843]:
+              try:
+                  url='https://www.artic.edu/iiif/2/'+info['image_id']+'/full/'+str(width)+',/0/default.jpg'
+                  raw=get(url)
+                  im=Image.open(io.BytesIO(raw))
+                  assert im.format=='JPEG' and 800<=im.width<=1800 and 500<=im.height<=1800
+                  im.load()
+                  break
+              except Exception as error: print(error)
+          else: raise SystemExit('No verified reproduction')
+          print(im.size)
+          target=Path('app/src/main/assets')
+          target.mkdir(exist_ok=True,parents=True)
+          (target/'bedroom.jpg').write_bytes(raw)
+          Path('ART.md').write_text('# Vincent van Gogh · The Bedroom (1889)\n\n[Art Institute of Chicago](https://www.artic.edu/artworks/28560/the-bedroom) · '+info['credit_line']+'\n\n[Reproduction]('+url+') · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)\n\nSHA-256 `'+hashlib.sha256(raw).hexdigest()+'`\n')
+          im.thumbnail((680,600));out=io.BytesIO();im.save(out,format='JPEG',quality=78)
+          print('PREVIEW_art='+base64.b64encode(out.getvalue()).decode())
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/bedroom.jpg ART.md
+          git commit -m "art: include the museum reproduction and credit for The Bedroom (1889)"
+          git push origin HEAD:main
