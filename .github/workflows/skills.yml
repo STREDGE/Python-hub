@@ -1,0 +1,73 @@
+name: Check Codex skills
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.agents/**'
+      - '.github/workflows/skills.yml'
+      - 'AGENTS.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned Codex CLI in the runner
+        run: npm install --prefix "$RUNNER_TEMP/cli" --ignore-scripts --no-audit --no-fund @openai/codex@0.130.0
+      - name: List skills without running an agent or any skill scripts
+        run: |
+          export CODEX_HOME="$RUNNER_TEMP/verify-codex"
+          mkdir -p "$CODEX_HOME"
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          from collections import Counter
+
+          root = Path.cwd()
+          skills_dir = root / '.agents/skills'
+          expected = set(skills_dir.glob('*/SKILL.md'))
+          cli = Path(os.environ['RUNNER_TEMP']) / 'cli/node_modules/.bin/codex'
+          proc = subprocess.Popen([cli, 'app-server'], text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+          def send(method, params, n=None):
+              req = {'method': method, 'params': params}
+              if n is not None:
+                  req['id'] = n
+              print(json.dumps(req), file=proc.stdin, flush=True)
+              if n is None:
+                  return
+              for line in proc.stdout:
+                  msg = json.loads(line)
+                  if msg.get('id') == n:
+                      if 'error' in msg:
+                          raise RuntimeError(msg['error'])
+                      return msg['result']
+              raise RuntimeError('Codex CLI stopped before replying')
+
+          try:
+              send('initialize', {'clientInfo': {'name':'catalog_check','version':'1.0'}}, 1)
+              send('initialized', {})
+              result = send('skills/list', {'cwds':[str(root)],'forceReload':True}, 2)['data'][0]
+          finally:
+              proc.terminate()
+              proc.wait(timeout=10)
+          for error in result.get('errors', []):
+              print(error)
+          found = {Path(s['path']): s['name'] for s in result['skills']
+                   if s.get('enabled', True) and Path(s['path']) in expected}
+          missing = sorted(str(p.relative_to(root)) for p in expected - found.keys())
+          duplicates = [name for name, count in Counter(found.values()).items() if count > 1]
+          summary = f'Codex discovered {len(found)} of {len(expected)} project skills'
+          print(summary)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as report:
+              print(summary, file=report)
+          if not expected or missing or duplicates:
+              raise SystemExit(f'Missing: {missing}; duplicate names: {duplicates}')
+          PY
