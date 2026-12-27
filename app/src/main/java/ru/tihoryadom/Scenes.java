@@ -1,6 +1,8 @@
 package ru.tihoryadom;
 
 import android.animation.ValueAnimator;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -8,10 +10,15 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /** The puppy and the conservatory. Positions and tap regions share a 360 × 320 artboard. */
@@ -21,7 +28,7 @@ final class Scenes {
     };
     private static final String[] INTRO = {
         "Проведи пальцем по шёрстке щенка или просто коснись его. Можно выбрать и другое занятие.",
-        "Коснись горшка и выбери, как позаботиться о растении. После трёх разных действий оно зацветёт."
+        "Выбери инструмент и коснись растения."
     };
     private static final String[] DOG_ACTIONS = {
         "Погладить", "Покормить", "Дать воды", "Поиграть с мячом", "Уложить спать", "Расчесать"
@@ -35,16 +42,37 @@ final class Scenes {
         "Щётка мягко скользит по шёрстке. Щенок довольно щурится."
     };
     private static final String[] PLANTS = {"Роза", "Пион", "Ромашка"};
-    private static final String[] CARE = {"Полить", "Удобрить", "Протереть листья"};
-    private static final String[] CARE_DONE = {"Земля увлажнена.", "Корни получили питание.", "Листья блестят."};
+    private static final String[] TOOLS = {"Лейка", "Удобрение", "Салфетка"};
+    private static final String[] NEEDS = {"Сухая\nземля", "Нужна\nподкормка", "Пыльные\nлистья"};
+    private static final String[] HELP = {
+        "Для сухой земли подойдёт лейка.",
+        "Для подкормки пригодится удобрение.",
+        "Пыль с листьев можно снять салфеткой."
+    };
+    private static final String[] PROMPTS = {
+        "В каком горшке сухая земля?", "Какому растению нужна подкормка?",
+        "На каких листьях собралась пыль?"
+    };
+    private static final String[][] REPLIES = {
+        {"Вода впиталась в землю у розы.", "Корни розы получили питание.", "На листьях розы снова играет свет."},
+        {"Земля под пионом стала влажной.", "У пиона есть питание для пышных лепестков.", "Листья пиона блестят."},
+        {"Капли воды дошли до корней ромашки.", "У ромашки есть силы для роста.", "Листья ромашки теперь чистые."}
+    };
     private static final String GARDEN_KEY = "garden.v1";
+    private static final String ROUND_KEY = "garden.order.v1";
+    private static final String BLOOMING = "Все три растения цветут. Сад останется таким до следующей встречи.";
     private static final int INK = 0xff413629, CREAM = 0xfffff2ce;
 
     private final MainActivity a;
     private Picture picture;
     private TextView message;
     private final Button[] tools = new Button[3];
+    private final TextView[] labels = new TextView[3];
+    private final TextView[] needs = new TextView[3];
     private Button replant;
+    private LinearLayout toolRow;
+    private TextView instruction;
+    private int round, armed, puppyTurns;
     private int kind, selected, garden, action;
     private float phase = 1;
     private ValueAnimator motion;
@@ -60,51 +88,26 @@ final class Scenes {
             default -> throw new IllegalArgumentException(id);
         };
         a.page(TITLES[kind-2], a::choose);
-        selected = 0;
-        action = -1;
+        selected = action = armed = -1;
+        puppyTurns = 0;
         phase = 1;
-        a.text(INTRO[kind-2]);
+        instruction = a.text(INTRO[kind-2]);
         picture = new Picture();
-        a.add(picture, 310);
-        message = a.card("");
-        message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        switch (kind) {
-            case 2 -> {
-                picture.target(177, 154, 227, 247, "Погладить щенка");
-                message.setText("Щенок рядом. Можно просто посидеть вместе.");
-                for (int i = 1; i < DOG_ACTIONS.length; i++) {
-                    final int choice = i;
-                    a.soft(DOG_ACTIONS[i], () -> play(choice));
-                }
+        a.add(picture, kind == 2 ? 310 : -2);
+        if (kind == 2) {
+            message = a.card("Щенок рядом. Можно просто посидеть вместе.");
+            picture.target(177, 154, 227, 247, "Погладить щенка");
+            for (int i = 1; i < DOG_ACTIONS.length; i++) {
+                final int choice = i;
+                a.soft(DOG_ACTIONS[i], () -> play(choice));
             }
-            case 3 -> {
-                try {
-                    garden = Integer.parseInt(a.read(GARDEN_KEY)) & 511;
-                } catch (NumberFormatException ignored) {
-                    garden = 0;
-                }
-                for (int i = 0; i < PLANTS.length; i++) {
-                    picture.target(68 + 112 * i, 165, 110, 228, PLANTS[i]);
-                    final int choice = i;
-                    tools[i] = a.soft(CARE[i], () -> tend(choice));
-                }
-                replant = a.soft("Посадить новые цветы", () -> {
-                    garden = 0;
-                    selected = 0;
-                    action = -1;
-                    a.save(GARDEN_KEY, "0");
-                    refreshGarden();
-                    picture.invalidate();
-                    answer("Новый сад. Выбери первый цветок.");
-                });
-                while (selected < 2 && care(selected) == 7) selected++;
-                refreshGarden();
-                message.setText(plantStatus());
-            }
+        } else {
+            openGarden();
         }
+        message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         a.button("Завершить упражнение", a::finishExercise);
         a.onLeave(this::stopMotion);
-        a.say(INTRO[kind-2]);
+        a.say(instruction.getText().toString());
     }
 
     private void answer(String text) {
@@ -116,51 +119,189 @@ final class Scenes {
         if (kind == 2) {
             play(0);
         } else if (kind == 3) {
-            selected = i;
-            action = -1;
-            refreshGarden();
-            animate(420);
-            answer(plantStatus());
+            tend(i);
         }
     }
 
     private void play(int choice) {
         action = choice;
         animate(choice == 4 ? 2400 : 1850);
-        answer(DOG_REPLY[choice]);
+        String warmth = switch (++puppyTurns % 5) {
+            case 2 -> " Как бережно у тебя получается!";
+            case 4 -> " Столько тепла в этой заботе!";
+            default -> "";
+        };
+        answer(DOG_REPLY[choice] + warmth);
     }
 
-    private int care(int i) {
-        return (garden >> (3 * i)) & 7;
+    private void openGarden() {
+        garden = loadNumber(GARDEN_KEY,512);
+        round = loadNumber(ROUND_KEY,6);
+        instruction.setTextSize(15);
+        LinearLayout captions = row(4);
+        toolRow = row(7);
+        for (int j=0; j<3; j++) {
+            final int i = j;
+            picture.target(68+112*i,162,112,248,PLANTS[i]);
+
+            LinearLayout plant = new LinearLayout(a);
+            plant.setOrientation(LinearLayout.VERTICAL);
+            plant.setGravity(Gravity.CENTER);
+            plant.setMinimumHeight(a.dp(62));
+            plant.setPadding(a.dp(2),a.dp(4),a.dp(2),a.dp(5));
+            plant.setOnClickListener(v -> tap(i));
+            plant.setFocusable(true);
+            captions.addView(plant,cell());
+            TextView label = labels[i] = new TextView(a);
+            label.setText(PLANTS[i]);
+            label.setTextColor(0xff293c25);
+            label.setTextSize(16);
+            label.setTypeface(Typeface.SERIF,Typeface.BOLD);
+            label.setGravity(Gravity.CENTER);
+            label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            label.setOnClickListener(v -> plant.performClick());
+            label.setFocusable(false);
+            plant.addView(label,-1,-2);
+            TextView need = needs[i] = new TextView(a);
+            need.setTextSize(13);
+            need.setTextColor(0xff495435);
+            need.setGravity(Gravity.CENTER);
+            need.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            plant.addView(need,-1,-2);
+
+            Button b = tools[i] = new Button(a);
+            b.setText(TOOLS[i]);
+            b.setAllCaps(false);
+            b.setTextSize(15);
+            b.setMinWidth(0);
+            b.setMinimumWidth(0);
+            b.setMinHeight(a.dp(62));
+            b.setStateListAnimator(null);
+            b.setCompoundDrawables(null,picture.icon(i),null,null);
+            b.setCompoundDrawablePadding(a.dp(2));
+            b.setPadding(a.dp(1),a.dp(4),a.dp(1),a.dp(5));
+            b.setOnClickListener(v -> chooseTool(i));
+            toolRow.addView(b,cell());
+        }
+        message = a.card(garden==511 ? BLOOMING : "Подписи подскажут, что нужно каждому цветку.");
+        message.setTextSize(15);
+        message.setPadding(a.dp(12),a.dp(9),a.dp(12),a.dp(9));
+        replant = a.soft("Посадить новые цветы", this::newGarden);
+        refreshGarden();
     }
 
-    private String plantStatus() {
-        if (garden == 511) return "Все три растения цветут. Сад останется таким до следующей встречи.";
-        if (care(selected) == 7) return PLANTS[selected] + " уже цветёт. Можно выбрать другой горшок.";
-        return PLANTS[selected] + ". Забота  " + Integer.bitCount(care(selected)) + " из 3.";
+    private LinearLayout row(int margin) {
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setBaselineAligned(false);
+        a.add(row,-2);
+        ((LinearLayout.LayoutParams)row.getLayoutParams()).topMargin = a.dp(margin);
+        return row;
     }
 
-    private void refreshGarden() {
-        replant.setVisibility(garden == 511 ? View.VISIBLE : View.GONE);
-        for (int j = 0; j < 3; j++) {
-            boolean done = (care(selected) & (1 << j)) != 0;
-            tools[j].setText(done ? CARE[j] + "  ✓" : CARE[j]);
-            tools[j].setEnabled(!done);
-            View pot = picture.getChildAt(j);
-            pot.setSelected(selected == j);
-            pot.setContentDescription(PLANTS[j] + (care(j) == 7
-                ? ", цветёт" : ", выполнено действий " + Integer.bitCount(care(j)) + " из 3"));
+    private LinearLayout.LayoutParams cell() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,-1,1);
+        lp.setMargins(a.dp(2),0,a.dp(2),0);
+        return lp;
+    }
+
+    private int loadNumber(String key,int limit) {
+        try {
+            int value = Integer.parseInt(a.read(key));
+            return value>=0 && value<limit ? value : 0;
+        } catch (NumberFormatException ignored) {
+            return 0;
         }
     }
 
-    private void tend(int choice) {
-        if ((care(selected) & (1 << choice)) != 0) return;
-        action = choice;
-        garden |= 1 << (3 * selected + choice);
-        a.save(GARDEN_KEY, Integer.toString(garden));
+    private void newGarden() {
+        if (garden != 511) return;
+        stopMotion();
+        round = (round+1)%6;
+        garden = 0;
+        selected = action = armed = -1;
+        a.save(ROUND_KEY,Integer.toString(round));
+        a.save(GARDEN_KEY,"0");
+        refreshGarden();
+        answer("Новые бутоны на окне. Посмотри, что сейчас нужно каждому растению.");
+    }
+
+    private int care(int i) {
+        return (garden >> (3*i)) & 7;
+    }
+
+    // Six rotations and directions. Skip any step already present in an older save.
+    private int wanted(int i) {
+        int step = round%2==0 ? 1 : 2;
+        for (int k=0; k<3; k++) {
+            int tool = (i+round+k*step)%3;
+            if ((care(i) & (1<<tool)) == 0) return tool;
+        }
+        return -1;
+    }
+
+    private void refreshGarden() {
+        boolean complete = garden==511;
+        instruction.setText(complete ? "Сад в цвету" : INTRO[1]);
+        replant.setVisibility(complete ? View.VISIBLE : View.GONE);
+        toolRow.setVisibility(complete ? View.GONE : View.VISIBLE);
+        for (int j=0; j<3; j++) {
+            int next = wanted(j);
+            String need = next<0 ? "Цветёт" : NEEDS[next];
+            String info = PLANTS[j]+". "+need.replace('\n',' ')+". Забота "+
+                    Integer.bitCount(care(j))+" из 3.";
+            needs[j].setText(need);
+            View plant = (View)labels[j].getParent();
+            plant.setContentDescription(info);
+            plant.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33748152),
+                    a.shape(next<0 ? 0xffe6efd3 : 0xfafff9ec,14,
+                            selected==j ? 0xff52633a : 0xffede5cc),null));
+            View pot = picture.getChildAt(j);
+            pot.setSelected(selected==j);
+            pot.setContentDescription(info);
+            boolean active = armed==j;
+            tools[j].setSelected(active);
+            tools[j].setTextColor(active ? Color.WHITE : 0xff354128);
+            tools[j].setBackground(new RippleDrawable(ColorStateList.valueOf(0x44b4ca77),
+                    a.shape(active ? 0xff45572e : 0xfff0efd9,16,
+                            active ? 0xff304021 : 0xffc7c99e),null));
+        }
+        picture.invalidate();
+    }
+
+    private void chooseTool(int tool) {
+        if (garden==511) return;
+        stopMotion();
+        selected = action = -1;
+        armed = tool;
+        refreshGarden();
+        boolean useful = wanted(0)==tool || wanted(1)==tool || wanted(2)==tool;
+        answer(TOOLS[tool]+". "+(useful ? PROMPTS[tool] :
+                "Пока можно отложить. Подписи подскажут, что выбрать."));
+    }
+
+    private void tend(int i) {
+        selected = i;
+        action = -1;
+        int need = wanted(i);
+        if (need<0 || armed!=need) {
+            refreshGarden();
+            animate(420);
+            if (garden==511) answer(BLOOMING);
+            else if (need<0) answer(PLANTS[i]+" уже цветёт. Можно выбрать другой горшок.");
+            else answer(PLANTS[i]+". "+HELP[need]+" Выбери инструмент и коснись растения.");
+            return;
+        }
+        action = armed;
+        armed = -1;
+        garden |= 1 << (3*i+action);
+        a.save(GARDEN_KEY,Integer.toString(garden));
         refreshGarden();
         animate(1550);
-        answer(CARE_DONE[choice] + " " + plantStatus());
+        String note = REPLIES[i][action];
+        if (garden==511) note += " Все три растения цветут. Как здорово у тебя получается заботиться о саде!";
+        else if (care(i)==7) note += " "+PLANTS[i]+" в цвету! Сколько тепла в твоей заботе.";
+        answer(note);
     }
 
     private void stopMotion() {
@@ -479,6 +620,55 @@ final class Scenes {
             }
             if (stroking) heart(c,fingerX,fingerY-14,.9f);
             else if (action!=4 && action>=0) heart(c,281,73-32*happy,.93f+happy*.32f);
+        }
+
+        // Small painted tools share the same palette as the conservatory.
+        private BitmapDrawable icon(int tool) {
+            int w=a.dp(44), h=a.dp(34);
+            Bitmap bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            Canvas c=new Canvas(bitmap);
+            c.scale(w/44f,h/34f);
+            oval(c,22,31,17,2,0,0x35393118);
+            if (tool==0) {
+                ring(c,34,19,7,3.8f,0xff265a59);
+                curve(c,15,12,23,-4,30,12,3,0xff709fa0);
+                line(c,17,24,5,11,5,0xff367877);
+                line(c,17,22,5,11,2,0xff79bcb1);
+                line(c,3,13,8,7,4,0xffa06833);
+                box(c,12,11,34,30,4,0xff397678);
+                box(c,15,12,30,29,4,0xff65a99e);
+                box(c,11,10,35,14,2,0xff9fcec1);
+                line(c,14,25,32,25,1.4f,0xffffd896);
+                oval(c,23,20,4,2,-30,0xfffef5c5);
+                oval(c,4,19,1.5f,2.4f,8,0xff70bbda);
+                oval(c,8,24,1.5f,2.4f,8,0xff70bbda);
+            } else if (tool==1) {
+                box(c,10,3,34,31,4,0xffa9683e);
+                box(c,12,5,31,30,3,0xffdca268);
+                box(c,9,2,35,7,2,0xfff7ce8c);
+                line(c,13,8,31,8,1.2f,0xffa56344);
+                dot(c,22,19,9,0xffffeabe);
+                line(c,22,25,22,18,1.6f,0xff406343);
+                oval(c,19,18,4,2,35,0xff7c9f49);
+                oval(c,25,16,4,2,-42,0xff427545);
+                dot(c,35,29,2.3f,0xffcc8c53);
+                dot(c,40,30,1.8f,0xffb67942);
+                dot(c,37,25,1.6f,0xfff1bc72);
+            } else {
+                c.save(); c.rotate(-9,21,21);
+                box(c,5,11,39,30,4,0xffb5744b);
+                box(c,5,11,39,27,4,0xffeda765);
+                box(c,6,6,37,22,4,0xfff7d88e);
+                line(c,11,7,11,21,2.2f,0xffc97e44);
+                line(c,15,7,15,21,1.1f,0xffc97e44);
+                for (int k=0;k<5;k++) line(c,18+k*3,19,19+k*3,19,1,0xffa97045);
+                c.restore();
+                sparkle(c,36,7,6,0xff80964d);
+                sparkle(c,29,10,3,Color.WHITE);
+            }
+            BitmapDrawable result = new BitmapDrawable(a.getResources(),bitmap);
+            result.setBounds(0,0,w,h);
+            return result;
         }
 
         private void windowsill(Canvas c) {
