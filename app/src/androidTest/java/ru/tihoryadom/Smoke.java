@@ -464,6 +464,11 @@ public final class Smoke extends Instrumentation {
             a.onBackPressed();
             check(find(a.box,"Как хорошо, что ты есть.")!=null,"Missing previous page");
         });
+        ui(()->{
+            View phrase=find(a.box,"Как хорошо, что ты есть.");
+            check(phrase.isShown() && phrase.getGlobalVisibleRect(new android.graphics.Rect())
+                    && phrase.isClickable(),"Phrase not visible or interactive after return");
+        });
     }
 
     private void awaitWallpaper(String title,String image) throws Throwable {
@@ -578,8 +583,8 @@ public final class Smoke extends Instrumentation {
         boolean[] ready = {false};
         while(!ready[0] && android.os.SystemClock.uptimeMillis()<until){
             waitForIdleSync();
-            ui(() -> ready[0] = a.box.isAttachedToWindow() && a.box.isLaidOut()
-                    && !a.box.isLayoutRequested() && a.box.getChildCount()>0
+            ui(() -> ready[0] = a.box.isAttachedToWindow() && a.box.isShown()
+                    && a.box.getGlobalVisibleRect(new android.graphics.Rect()) && a.box.getChildCount()>0
                     && a.box.getWidth()>0 && a.box.getHeight()>0);
             if(!ready[0])android.os.SystemClock.sleep(24);
         }

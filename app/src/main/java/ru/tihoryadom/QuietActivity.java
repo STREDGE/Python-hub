@@ -130,6 +130,9 @@ abstract class QuietActivity extends Activity {
             shell.getLayoutParams().width=Math.min(getResources().getDisplayMetrics().widthPixels,dp(620));
             stage.addView(shell);
             box=content;
+            // A reattached ScrollView can retain exactly the same dimensions.
+            // Request a full measurement from the restored content up to the window.
+            content.requestLayout();
             audio=voiceButton;
             back=previousBack;
             audioLabel();
