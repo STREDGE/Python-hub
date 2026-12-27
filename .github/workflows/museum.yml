@@ -10,15 +10,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
-      - name: Identify public domain scans and verify source
+      - run: python3 -m pip install -q pillow==11.3.0
+      - name: Check paintings, attribution and usable resolution
         run: |
-          python3 - <<'PY'
-          import urllib.request as req, re, html
+          python3 -u - <<'PY'
+          import urllib.request as req, re, html, io, base64, hashlib
+          from PIL import Image
           def get(url):
-              return req.urlopen(req.Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=15).read().decode()
-          page=get('https://en.wikipedia.org/wiki/Bedroom_in_Arles')
-          for m in re.finditer(r'<img[^>]+src="([^"]+)"',page):
-              link=html.unescape(m[1])
-              if not 'commons/' in link: continue
-              print(link, re.sub(r'<[^>]+>',' ',page[m.end():m.end()+900]).strip()[:130])
+              return req.urlopen(req.Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=15).read(24000000)
+          def fetch(src, name):
+              print(src)
+              for host in ['upload','thumb']:
+                url='https://'+host+'.wikimedia.org/wikipedia/commons/thumb/'+src+'/1280px-'+src.split('/')[-1]
+                try:
+                  raw=get(url);im=Image.open(io.BytesIO(raw));print(url, im.size,hashlib.sha256(raw).hexdigest())
+                  im.thumbnail((570,680))
+                  small=io.BytesIO();im.save(small,format='JPEG',quality=78)
+                  print('PREVIEW_'+name+'='+base64.b64encode(small.getvalue()).decode())
+                  return
+                except Exception as e: print(e)
+          fetch('0/0b/Vincent_van_Gogh_-_The_Bedroom_-_Google_Art_Project.jpg','room')
+          page=get('https://en.wikipedia.org/wiki/Arnolfini_Portrait').decode()
+          photos=re.findall(r'<img[^>]+src="[^"]*?commons/thumb/([^/]+/[^/]+/[^/"]+\.jpg)/',page, re.I)
+          print(photos[:6])
+          fetch(photos[0],'portrait')
           PY
