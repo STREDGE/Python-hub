@@ -17,6 +17,8 @@ final class Outcomes {
     private static final class Counts {
         int chosen, easier, same, worse, unsure, unanswered;
 
+        int answered() { return chosen - unanswered; }
+
         void include(String change) {
             chosen++;
             switch (change) {
@@ -33,23 +35,47 @@ final class Outcomes {
         a.page("Что мне помогало", back);
         Map<String, Counts> practices = new LinkedHashMap<>();
         Map<String, Map<String, Counts>> actions = new LinkedHashMap<>();
+        Map<Counts, String> labels = new LinkedHashMap<>();
         for (JSONObject entry : all) {
             if (entry == null || !"exercise".equals(entry.optString("type")) || entry.isNull("name")) continue;
             String name = entry.optString("name").trim();
             if (name.isEmpty()) continue;
             Map<String, Counts> group = practices;
+            String label = name;
             if (entry.optBoolean("everyday")) {
                 String category = entry.isNull("category") ? "" : entry.optString("category").trim();
                 group = actions.computeIfAbsent(category, k -> new LinkedHashMap<>());
+                label = (category.isEmpty() ? "Повседневное действие" : category) + " · " + name;
             }
-            group.computeIfAbsent(name, k -> new Counts()).include(entry.optString("change").trim());
+            Counts counts = group.computeIfAbsent(name, k -> new Counts());
+            counts.include(entry.optString("change").trim());
+            labels.put(counts, label);
         }
         if (practices.isEmpty() && actions.isEmpty()) {
-            a.card("За выбранный период в дневнике пока нет практик или повседневных действий.");
+            a.card("Здесь пока нет практик или повседневных действий. После занятия можно открыть его дату в календаре и отметить своё состояние.");
             return;
         }
 
-        a.text("В каждой карточке за выбранный период указано число выборов. Ниже — твои ответы о самочувствии после занятия.");
+        Counts best = null;
+        int answered = 0;
+        for (Counts item : labels.keySet()) {
+            answered += item.answered();
+            if (item.easier == 0) continue;
+            if (best == null || item.easier > best.easier ||
+                    (item.easier == best.easier && item.answered() < best.answered())) {
+                best = item;
+            }
+        }
+        if (best != null) {
+            a.card("Больше всего ответов «Легче» у занятия «" + labels.get(best)
+                + "» · " + best.easier + " из " + best.answered() + " ответов о самочувствии. "
+                + "Это твоё личное наблюдение. В другой раз ощущения могут отличаться.");
+        } else if (answered == 0) {
+            a.card("Пока нет ответов о самочувствии. Открой дату в календаре и отметь, как тебе было после занятия.");
+        } else {
+            a.card("Среди этих ответов пока нет отметок «Легче». Можно замечать любые чувства.");
+        }
+        a.text("В каждой карточке указано число выборов. Ниже — твои ответы о самочувствии после занятия.");
         a.text("«Без ответа» означает, что отметки о состоянии нет. Как изменились чувства, неизвестно.");
         if (!practices.isEmpty()) {
             a.heading("Практики");
