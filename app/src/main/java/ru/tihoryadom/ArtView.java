@@ -32,13 +32,16 @@ final class ArtView extends View {
     private final RectF image = new RectF(), visible = new RectF();
     private final Path clip = new Path();
     private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final int maxHeight, slop;
+    private final int maxHeight, slop, doubleTapSlop;
     private final float dp;
     private final ScaleGestureDetector pinch;
 
     private float scale = 1, offsetX, offsetY;
     private float downX, downY, lastX, lastY;
-    private boolean tap, multi;
+    private boolean tap, multi, secondTap;
+    private Runnable pendingTap;
+    private float firstX, firstY;
+    private long firstUp;
     private float hintX = -1, hintY = -1;
     private float cursorX = .5f, cursorY = .5f;
     private boolean cursor;
@@ -49,10 +52,12 @@ final class ArtView extends View {
         this.hit = hit;
         maxHeight = a.dp(art.getHeight() > art.getWidth() ? 385 : 330);
         dp = getResources().getDisplayMetrics().density;
-        slop = ViewConfiguration.get(a).getScaledTouchSlop();
+        ViewConfiguration config = ViewConfiguration.get(a);
+        slop = config.getScaledTouchSlop();
+        doubleTapSlop = Math.min(config.getScaledDoubleTapSlop(), a.dp(36));
         setClickable(true);
         setFocusable(true);
-        setContentDescription("Картина. Выбери участок касанием. Можно увеличить двумя пальцами.");
+        setContentDescription("Картина. Выбери участок касанием. Двойное касание меняет масштаб. Можно раздвинуть пальцы.");
         pinch = new ScaleGestureDetector(a, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScale(ScaleGestureDetector d) {
                 scaleAt(d.getScaleFactor(), d.getFocusX(), d.getFocusY());
@@ -104,7 +109,10 @@ final class ArtView extends View {
         layoutImage();
     }
 
+    float zoomLevel() { return scale; }
+
     void zoom(float factor) {
+        cancelTap();
         if (factor == 1) {
             scale = 1;
             offsetX = offsetY = 0;
@@ -171,16 +179,63 @@ final class ArtView extends View {
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(disallow);
     }
 
+    private void cancelTap() {
+        if (pendingTap != null) {
+            removeCallbacks(pendingTap);
+            pendingTap = null;
+        }
+    }
+
+    private void startTap(MotionEvent e) {
+        secondTap = pendingTap != null
+                && e.getEventTime() - firstUp <= ViewConfiguration.getDoubleTapTimeout()
+                && Math.hypot(e.getX() - firstX, e.getY() - firstY) <= doubleTapSlop;
+        if (pendingTap != null) {
+            Runnable previous = pendingTap;
+            cancelTap();
+            // Two quick taps on distant objects are independent selections.
+            if (!secondTap) previous.run();
+        }
+    }
+
+    private void finishTap(MotionEvent e) {
+        firstX = e.getX();
+        firstY = e.getY();
+        firstUp = e.getEventTime();
+        if (secondTap) {
+            if (scale > 1) zoom(1);
+            else scaleAt(2, firstX, firstY);
+            return;
+        }
+        // Keep image coordinates stable until the double-tap window closes.
+        float x = (firstX-image.left)/image.width(), y = (firstY-image.top)/image.height();
+        pendingTap = () -> {
+            pendingTap = null;
+            if (!isAttachedToWindow() || !isEnabled() || !isShown()) return;
+            cursorX = x;
+            cursorY = y;
+            performClick();
+        };
+        postDelayed(pendingTap, ViewConfiguration.getDoubleTapTimeout());
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        cancelTap();
+        super.onDetachedFromWindow();
+    }
+
     @Override public boolean onTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
         float x = event.getX(), y = event.getY();
         if (action == MotionEvent.ACTION_DOWN) {
             if (!isEnabled() || !visible.contains(x,y)) return false;
+            startTap(event);
             lastX = downX = x;
             lastY = downY = y;
             cursor = multi = false;
             tap = true;
-            if (scale > 1) intercept(true);
+            // Keep the first pointer while the second finger is landing.
+            intercept(true);
         } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
             tap = false;
             multi = true;
@@ -194,6 +249,7 @@ final class ArtView extends View {
         }
         if (action == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1) {
             if (Math.hypot(x-downX,y-downY) > slop) tap = false;
+            if (!tap && !multi && scale <= 1) intercept(false);
             if (!tap && scale > 1) {
                 float dx = x-lastX, dy = y-lastY;
                 float oldY = offsetY;
@@ -210,9 +266,7 @@ final class ArtView extends View {
             intercept(false);
             if (action == MotionEvent.ACTION_UP && tap && visible.contains(x,y)
                     && Math.hypot(x-downX,y-downY) <= slop) {
-                cursorX = (x-image.left)/image.width();
-                cursorY = (y-image.top)/image.height();
-                performClick();
+                finishTap(event);
             }
             tap = false;
         }
@@ -220,6 +274,7 @@ final class ArtView extends View {
     }
 
     @Override public boolean performClick() {
+        cancelTap();
         super.performClick();
         hit.at(cursorX,cursorY);
         return true;
