@@ -11,6 +11,7 @@ import android.widget.Button;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Random;
 
 final class Digits {
@@ -39,28 +40,44 @@ final class Digits {
 
     void open() {
         available.clear();
+        target = 0;
         position = -1;
-        start(7);
+        String last = a.read("digitsLast");
+        if (last != null && last.matches("[1-9]:([0-9]|[1-7][0-9]|80)")) {
+            target = last.charAt(0) - '0';
+            position = Integer.parseInt(last.substring(2));
+        }
+        start();
     }
 
     void next() {
         if (!found) return;
-        int other = 1 + random.nextInt(8);
-        start(other >= target ? other + 1 : other);
+        start();
     }
 
-    private void start(int value) {
-        target = value;
+    private void start() {
+        int value = 1 + random.nextInt(target == 0 ? 9 : 8);
+        target = target != 0 && value >= target ? value + 1 : value;
         found = hinted = false;
         if (available.isEmpty()) {
             for (int i = 0; i < SIZE; i++) available.add(i);
         }
-        int index = random.nextInt(available.size());
-        if (available.get(index) == position) index = (index + 1) % available.size();
+        int previous = available.indexOf(position);
+        int index = random.nextInt(available.size() - (previous < 0 ? 0 : 1));
+        if (previous >= 0 && index >= previous) index++;
         position = available.remove(index);
+        a.save("digitsLast", target + ":" + position);
+
+        // Only the target occurs once, so changing it always changes the layout.
         String pool = SIMILAR[target];
-        for (int i = 0; i < SIZE; i++) {
-            digits[i] = i == position ? target : pool.charAt(random.nextInt(pool.length())) - '0';
+        ArrayList<Integer> others = new ArrayList<>(SIZE - 1);
+        for (int i = 0; i < SIZE - 1; i++) {
+            int k = i < 2 * pool.length() ? i % pool.length() : random.nextInt(pool.length());
+            others.add(pool.charAt(k) - '0');
+        }
+        Collections.shuffle(others, random);
+        for (int i = 0, j = 0; i < SIZE; i++) {
+            digits[i] = i == position ? target : others.get(j++);
         }
 
         a.page("Найди цифру", a::choose);
