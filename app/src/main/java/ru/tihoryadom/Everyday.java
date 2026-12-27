@@ -1,10 +1,17 @@
 package ru.tihoryadom;
 
+import java.util.HashSet;
 import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import org.json.JSONException;
+import org.json.JSONObject;
 
-/** A choice to leave the app without starting a session or collecting a rating. */
+/** Only an explicit choice goes into the journal. Browsing is private. */
 final class Everyday {
     private final MainActivity a;
+    // One entry per action during this visit, even after going back through the list.
+    private final Set<String> chosen = new HashSet<>();
     private static final String[] CATEGORIES={
         "Когда почти нет сил","Вода и тепло","Чай и что-нибудь вкусное",
         "Уютный уголок","На улице или в дороге","Рядом с кем-то","Приятная мелочь"
@@ -65,8 +72,8 @@ final class Everyday {
     void open(){
         a.page("Без упражнений",a::choose);
         a.heading("Можно просто позаботиться о себе");
-        a.text("Выбери что-нибудь одно, если хочется. Потом телефон можно отложить. Ничего отмечать не нужно.");
-        a.button("Предложи одну идею",()->idea(-1,new Random().nextInt(count())));
+        a.text("Можно просто посмотреть идеи. В дневник попадёт только то, что ты выберешь.");
+        a.button("Предложи одну идею",()->idea(-1,new Random().nextInt(count()),false));
         for(int i=0;i<CATEGORIES.length;i++){
             int category=i;
             a.soft(CATEGORIES[i],()->list(category));
@@ -77,23 +84,49 @@ final class Everyday {
 
     private void list(int group){
         a.page(CATEGORIES[group],this::open);
+        a.text("Нажми на подходящее действие, чтобы сохранить его в дневнике.");
         for(int i=0;i<IDEAS[group].length;i++){
             int item=i;
-            a.soft(IDEAS[group][i],()->idea(group,item));
+            a.soft(IDEAS[group][i],()->idea(group,item,true));
         }
         a.button("Выбрать другую тему",this::open);
     }
 
-    private void idea(int group,int item){
+    private void recordChoice(int category,String line){
+        if(chosen.contains(line) || !a.storageAvailable())return;
+        try{
+            JSONObject entry=new JSONObject()
+                .put("type","exercise").put("everyday",true)
+                .put("name",line).put("category",CATEGORIES[category])
+                .put("before",-1).put("after",-1).put("change","").put("note","")
+                .put("session",UUID.randomUUID().toString());
+            a.record(entry);
+            if(a.storageAvailable())chosen.add(line);
+        }catch(JSONException ex){
+            a.toast("Не удалось сохранить выбор в дневнике.");
+        }
+    }
+
+    private void idea(int group,int item,boolean confirmed){
         int category=group<0?0:group, pos=item;
         while(pos>=IDEAS[category].length)pos-=IDEAS[category++].length;
         String line=IDEAS[category][pos];
+        if(confirmed)recordChoice(category,line);
         a.page("Для себя",()->{if(group<0)open();else list(group);});
         a.add(new Meadow(a,true),130);
         a.heading(line);
-        a.text("Можно отложить телефон. Возвращайся, когда захочется.");
-        a.button("Отложить телефон",()->a.moveTaskToBack(true));
-        a.soft("Другая идея",()->idea(group,(item+1)%(group<0?count():IDEAS[group].length)));
+        if(confirmed || chosen.contains(line)){
+            if(chosen.contains(line)){
+                a.card("Выбор сохранён в дневнике. Позже в календаре можно отметить, как тебе стало.");
+            }else{
+                a.card("Сохранить выбор не удалось. Можно всё равно позаботиться о себе.");
+            }
+            a.button("Отложить телефон",()->a.moveTaskToBack(true));
+        }else{
+            a.text("Если идея подходит, выбери её. Она сохранится в дневнике.");
+            a.button("Выбрать",()->idea(group,item,true));
+        }
+        a.soft("Другая идея",()->idea(group,(item+1)%(group<0?count():IDEAS[group].length),false));
         a.soft("Все варианты",this::open);
         a.say(line);
     }
