@@ -71,22 +71,22 @@ public final class Smoke extends Instrumentation {
                 click("Не хочу делать упражнения");
             });
             screen("warmth", () -> click("Вода и тепло"));
-            int[] n = new int[1];
-            ui(()->n[0]=a.entries().length());
+            int[] priorCount = new int[1];
+            ui(()->priorCount[0]=a.entries().length());
             screen("shower", () -> click("Прими тёплый душ комфортной температуры."));
             screen("next idea", () -> click("Другая идея"));
             screen("save next idea", () -> {
-                check(a.entries().length()==n[0]+1,"Suggestion created history");
+                check(a.entries().length()==priorCount[0]+1,"Suggestion created history");
                 click("Выбрать");
-                check(a.entries().length()==n[0]+2,"Explicit choice missing");
+                check(a.entries().length()==priorCount[0]+2,"Explicit choice missing");
             });
             screen("return to categories", () -> click("Все варианты"));
             screen("single idea", () -> click("Предложи одну идею"));
             screen("menu again", a::choose);
             screen("record blanket",()->{
-                check(a.entries().length()==n[0]+2,"Random idea recorded automatically");
+                check(a.entries().length()==priorCount[0]+2,"Random idea recorded automatically");
                 click("Не хочу делать упражнения");click("Вода и тепло");click("Укутайся в любимый плед.");
-                JSONObject blanket=a.entries().getJSONObject(n[0]+2);
+                JSONObject blanket=a.entries().getJSONObject(priorCount[0]+2);
                 check(blanket.getBoolean("everyday") && "Вода и тепло".equals(blanket.getString("category"))
                     && blanket.getString("name").contains("плед") && blanket.getInt("after")==-1,"Everyday history");
             });
@@ -99,7 +99,7 @@ public final class Smoke extends Instrumentation {
             screen("deferred rating",()->click("Отметить результат"));
             screen("helped",()->click("Легче"));
             screen("verify blanket",()->{
-                check(a.entries().getJSONObject(n[0]+2).getString("change").equals("Легче"),"Deferred outcome missing");
+                check(a.entries().getJSONObject(priorCount[0]+2).getString("change").equals("Легче"),"Deferred outcome missing");
                 new Journal(a).allOutcomes();
             });
             capture("outcomes");
