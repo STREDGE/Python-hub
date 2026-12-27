@@ -24,6 +24,10 @@ for t in {1..120}; do
     sleep 2
 done
 adb shell getprop ro.build.version.release
+adb shell svc power stayon true
+adb shell settings put system screen_off_timeout 1800000
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
 adb shell input keyevent 82
 adb install -t dist/Tiho-Ryadom.apk
 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
@@ -31,6 +35,8 @@ timeout 270 adb shell am instrument -w -r ru.tihoryadom.preview3.test/ru.tihorya
 grep -v 'INSTRUMENTATION_STATUS: frame_' "$RUNNER_TEMP/result.txt" | tail -40
 if ! grep -q 'result=TIHO_OK' "$RUNNER_TEMP/result.txt"; then
     adb logcat -d -b crash | tail -100
+    adb shell dumpsys power | grep -E 'mWakefulness=|Display Power:' || true
+    adb shell dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp=' || true
     exit 1
 fi
 python3 -m pip install -q pillow==11.3.0

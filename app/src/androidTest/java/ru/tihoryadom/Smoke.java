@@ -530,21 +530,22 @@ public final class Smoke extends Instrumentation {
 
     private void screen(String name, Step transition) throws Throwable {
         stage = name;
-        CountDownLatch rendered = new CountDownLatch(1);
         ui(() -> {
             transition.run();
-            View decor = a.getWindow().getDecorView();
-            a.box.postOnAnimation(() -> {
-                if(a.box.isLaidOut() && a.box.getWidth()>0) rendered.countDown();
-                else a.box.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
-                    @Override public void onLayoutChange(View view, int l,int t,int r,int b,int x,int y,int z,int w){
-                        if(r>l&&b>t){ view.removeOnLayoutChangeListener(this); rendered.countDown(); }
-                    }
-                });
-            });
-            decor.requestLayout();
+            a.getWindow().getDecorView().requestLayout();
         });
-        check(rendered.await(10, TimeUnit.SECONDS), "No layout frame");
+        // A callback registered on a recycled view can miss the layout entirely.
+        // Look at the current page on the UI thread after traversal has completed.
+        long until = android.os.SystemClock.uptimeMillis() + 15000L;
+        boolean[] ready = {false};
+        while(!ready[0] && android.os.SystemClock.uptimeMillis()<until){
+            waitForIdleSync();
+            ui(() -> ready[0] = a.box.isAttachedToWindow() && a.box.isLaidOut()
+                    && !a.box.isLayoutRequested() && a.box.getChildCount()>0
+                    && a.box.getWidth()>0 && a.box.getHeight()>0);
+            if(!ready[0])android.os.SystemClock.sleep(24);
+        }
+        check(ready[0], "Page did not finish layout at "+name);
         waitForIdleSync();
         ui(() -> check(a.box.getChildCount() > 0 && a.box.getWidth() > 0 && a.box.getHeight() > 0,
                 "Empty page "+a.box.getChildCount()+" / "+a.box.getWidth()+" x "+a.box.getHeight()));
