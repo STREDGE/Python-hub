@@ -13,16 +13,16 @@ import java.io.InputStream;
 
 /** Public-domain reproductions are bundled with the app. See ART.md. */
 final class Gallery {
-    private static final String[] ASSETS = {"arnolfini", "globe", "snow", "bedroom"};
+    private static final String[] ASSETS = {"sisters", "sea", "peach", "vineyard", "wheat"};
     private static final String[] CAPTIONS = {
-        "Ян ван Эйк · «Портрет четы Арнольфини», 1434",
-        "Ганс Гольбейн Младший · «Послы», 1533",
-        "Питер Брейгель Старший · «Охотники на снегу», 1565",
-        "Винсент Ван Гог · «Спальня в Арле», 1889"
+        "Пьер Огюст Ренуар · «Две сестры (На террасе)», 1881",
+        "Клод Моне · «Терраса в Сент-Адресс», 1867",
+        "Валентин Серов · «Девочка с персиками», 1887",
+        "Винсент Ван Гог · «Красные виноградники в Арле», 1888",
+        "Винсент Ван Гог · «Пшеничное поле с кипарисами», 1889"
     };
-    private static final String[] HUES = {"Красный", "Синий", "Зелёный", "Жёлтый", "Белый"};
-    private static final int[] TINT = {0xffac4840,0xff3f658c,0xff46704c,0xfff0cc69,0xfffffef8};
     private final MainActivity a;
+    android.app.Dialog viewer;
     private final boolean colors;
     private final TextView[] chips = new TextView[5];
     ArtView view;
@@ -40,11 +40,11 @@ final class Gallery {
 
     void open() {
         a.page(colors ? "Цвета на картине" : "Найди меня", a::choose);
-        painting = 3;
-        if (!colors) {
-            try { painting = Math.floorMod(Integer.parseInt(a.read("gallery.next")), Details.SETS.length); }
-            catch (NumberFormatException empty) { painting = 0; }
-        }
+        int offset = colors ? Details.SETS.length : 0;
+        int length = colors ? ASSETS.length-offset : Details.SETS.length;
+        String rotation = colors ? "palette.next" : "gallery.next";
+        try { painting = offset+Math.floorMod(Integer.parseInt(a.read(rotation)),length); }
+        catch(NumberFormatException first) { painting = offset; }
         Bitmap art;
         try (InputStream input = a.getAssets().open(ASSETS[painting]+".jpg")) {
             art = BitmapFactory.decodeStream(input);
@@ -65,18 +65,21 @@ final class Gallery {
             for (int i=0; i<chips.length; i++) {
                 TextView chip = chips[i] = new TextView(a);
                 chip.setTextSize(17);
-                chip.setTextColor(i < 3 ? 0xffffffff : QuietActivity.INK);
+                int tint = shades.tint(i);
+                chip.setTextColor(android.graphics.Color.luminance(tint) < .18f ? 0xffffffff : 0xff211d16);
+                final int slot=i;
+                chip.setFocusable(true);
+                chip.setOnClickListener(v -> showColor(slot));
                 chip.setGravity(Gravity.CENTER);
-                chip.setMinHeight(a.dp(40));
-                chip.setBackground(a.shape(TINT[i], 14, 0xfffcfbf2));
+                chip.setMinHeight(a.dp(48));
+                chip.setBackground(a.shape(tint, 14, 0xfffcfbf2));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,-2,1);
                 lp.setMargins(a.dp(2),0,a.dp(2),0);
                 row.addView(chip, lp);
             }
             counts();
-        } else {
-            a.save("gallery.next", Integer.toString((painting+1)%Details.SETS.length));
         }
+        a.save(rotation,Integer.toString((painting-offset+1)%length));
         view = new ArtView(a, art, this::tap);
         a.add(view,-2);
         TextView caption = a.label(CAPTIONS[painting],14);
@@ -86,17 +89,21 @@ final class Gallery {
 
         LinearLayout row = new LinearLayout(a);
         a.add(row,-2);
-        control(row,"−","Уменьшить",1,()->view.zoom(.5f));
-        control(row,"＋","Увеличить",1,()->view.zoom(2));
-        control(row,"Целиком","Показать всю картину",1.9f,()->view.zoom(1));
+        Button zoom=control(row,"Увеличить","Увеличить картину на весь экран",2.5f,()->{
+            viewer = ArtLightbox.show(a,view,prompt,CAPTIONS[painting],this::hint);
+        });
+        zoom.setTextColor(0xffffffff);
+        zoom.setBackground(a.shape(QuietActivity.MOSS,16,0));
+        a.onLeave(()->{ if(viewer!=null && viewer.isShowing())viewer.dismiss(); });
+        control(row,"Целиком","Показать всю картину",2,()->view.zoom(1));
         clue = control(row,"Подсказка","Подсказка",2.4f,this::hint);
         if (!colors) skip = a.soft("Пропустить деталь",()->next(false));
         a.button("Завершить упражнение",a::finishExercise);
-        a.label("Картину можно увеличить двумя пальцами и передвинуть.",15);
+        a.label("Коснись дважды или разведи два пальца, чтобы приблизить картину. Её можно двигать.",15);
         if (colors) {
-            prompt.setText("Касайся разных оттенков на картине. Начни с любого цвета.");
-            a.say("Найди пять оттенков красного, четыре синего, три зелёного, два жёлтого и один белый. Касайся их в любом порядке.");
-            a.text("Ищем пять оттенков красного, четыре синего, три зелёного, два жёлтого и один белый.");
+            prompt.setText(shades.task()+" Касайся картины в любом порядке.");
+            a.say(shades.task()+" Касайся картины в любом порядке.");
+            a.text("Нажми на цвет над картиной, чтобы увидеть, где найти этот оттенок.");
         } else ask();
     }
 
@@ -128,13 +135,13 @@ final class Gallery {
     private void counts() {
         for (int i=0; i<chips.length; i++) {
             chips[i].setText(shades.count[i]+" / "+Shades.GOAL[i]);
-            chips[i].setContentDescription(HUES[i]+". Найдено "+shades.count[i]+" из "+Shades.GOAL[i]);
+            chips[i].setContentDescription(shades.name(i)+". Найдено "+shades.count[i]+" из "+Shades.GOAL[i]);
         }
     }
 
     private void ask() {
         Details[] items = Details.SETS[painting];
-        String line = "Найди "+items[step].name+".";
+        String line = (step>0 && found==step ? "Отлично! " : "")+"Найди "+items[step].name+".";
         prompt.setText((step+1)+" из "+items.length+"   ·   "+line);
         a.say(line+" Коснись этой детали на картине.");
     }
@@ -156,21 +163,28 @@ final class Gallery {
         else {
             clue.setVisibility(View.GONE);
             skip.setVisibility(View.GONE);
-            guide(found == items.length ? "Все детали найдены. Можно ещё немного рассмотреть картину."
+            guide(found == items.length ? "Все детали найдены! "+a.praise.found()
                 : "Мы рассмотрели картину. Можно побыть здесь ещё немного.");
         }
+    }
+
+    private boolean showColor(int i) {
+        float[] p=shades.hint(i);
+        if(p==null){
+            guide(shades.name(i)+". Этот цвет уже собран.");
+            return false;
+        }
+        view.zoom(1);
+        view.zoom(2);
+        view.hint(p[0],p[1]);
+        guide(shades.name(i)+". Коснись центра кружка.");
+        return true;
     }
 
     void hint() {
         if (colors) {
             for (int i=0; i<chips.length; i++) {
-                float[] p = shades.hint(i);
-                if (p == null) continue;
-                view.zoom(1);
-                view.zoom(2);
-                view.hint(p[0],p[1]);
-                guide(HUES[i]+". Посмотри в центр кружка.");
-                return;
+                if (shades.count[i]<Shades.GOAL[i] && showColor(i)) return;
             }
         } else if (step < Details.SETS[painting].length) {
             Details d = Details.SETS[painting][step];
@@ -209,7 +223,7 @@ final class Gallery {
         counts();
         if (shades.remaining() == 0) {
             clue.setVisibility(View.GONE);
-            guide("Все 15 оттенков найдены. Можно полюбоваться картиной.");
-        } else guide(HUES[group]+" · "+shades.count[group]+" из "+Shades.GOAL[group]+". Поищем ещё один оттенок?");
+            guide("Все 15 оттенков найдены! "+a.praise.found());
+        } else guide(shades.name(group)+" · "+shades.count[group]+" из "+Shades.GOAL[group]+". Поищем ещё один оттенок?");
     }
 }

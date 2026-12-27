@@ -118,6 +118,24 @@ abstract class QuietActivity extends Activity {
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));
         if(border!=0)d.setStroke(dp(1),border);return d;
     }
+    // Returning from a preview restores the scroll position, the phrase and unsaved form text.
+    Runnable restorePoint(){
+        View shell=stage.getChildAt(1);
+        LinearLayout content=box;
+        Button voiceButton=audio;
+        Runnable previousBack=back;
+        return () -> {
+            freeze();leave=null;
+            stage.removeViewAt(1);
+            shell.getLayoutParams().width=Math.min(getResources().getDisplayMetrics().widthPixels,dp(620));
+            stage.addView(shell);
+            box=content;
+            audio=voiceButton;
+            back=previousBack;
+            audioLabel();
+        };
+    }
+
     void page(String title,Runnable goBack){
         freeze();leave=null;back=goBack;
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(stage.getWindowToken(),0);

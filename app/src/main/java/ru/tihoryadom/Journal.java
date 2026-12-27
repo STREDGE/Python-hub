@@ -576,35 +576,56 @@ final class Journal {
         if (!list.isEmpty()) a.heading("Избранное");
         for (int i = list.size()-1; i>=0; i--) {
             JSONObject e = list.get(i);
-            a.card(e.optString("note"));
+            String line=e.optString("note");
+            TextView word=a.card(line);
+            word.setOnClickListener(v->a.wallpaper(line));
+            word.setContentDescription(line+" Открыть как обои");
+            word.setFocusable(true);
+            a.soft("Сделать обои",()->a.wallpaper(line));
             remove(e, this::words);
         }
     }
 
     private void collection() {
         a.page("Тёплые слова", this::words);
-        a.text("Коснись фразы, чтобы сохранить её в избранное.");
+        a.text("Коснись фразы, чтобы открыть обои. Сердечко сохранит её в избранное.");
         java.util.Set<String> kept = new java.util.HashSet<>();
         for (JSONObject e : items("word")) kept.add(e.optString("note"));
         for (String line : MainActivity.PHRASES) {
-            TextView t = a.card("");
+            LinearLayout row = row(-2);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(a.shape(QuietActivity.PAPER,21,0xffffffff));
+            TextView t = new TextView(a);
+            t.setText(line);
             t.setTypeface(Typeface.SERIF, Typeface.ITALIC);
-            boolean saved = kept.contains(line);
-            t.setText((saved ? "♥  " : "♡  ") + line);
-            t.setContentDescription(line + (saved ? " В избранном" : " Сохранить в избранное"));
-            if (saved) continue;
+            t.setTextSize(18);
+            t.setTextColor(INK);
+            t.setMinHeight(a.dp(60));
+            t.setPadding(a.dp(14),a.dp(12),a.dp(4),a.dp(12));
             t.setFocusable(true);
-            t.setOnClickListener(v -> {
+            t.setContentDescription(line+" Открыть как обои");
+            t.setOnClickListener(v->a.wallpaper(line));
+            row.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+            boolean saved=kept.contains(line);
+            TextView heart=new TextView(a);
+            heart.setText(saved ? "♥" : "♡");
+            heart.setTextSize(25);heart.setGravity(Gravity.CENTER);heart.setTextColor(GREEN);
+            heart.setTag("favourite-"+line);
+            heart.setContentDescription(line+(saved ? " В избранном" : " Сохранить в избранное"));
+            row.addView(heart,a.dp(56),a.dp(56));
+            if(saved) continue;
+            heart.setFocusable(true);
+            heart.setOnClickListener(v -> {
                 JSONObject item = new JSONObject();
                 set(item, "type", "word");
                 set(item, "note", line);
                 a.record(item);
                 if (a.storageAvailable()) {
-                    t.setText("♥  " + line);
-                    t.setContentDescription(line + " В избранном");
-                    t.setOnClickListener(null);
-                    t.setClickable(false);
-                    t.announceForAccessibility("В избранном");
+                    heart.setText("♥");
+                    heart.setContentDescription(line + " В избранном");
+                    heart.setOnClickListener(null);
+                    heart.setClickable(false);
+                    heart.announceForAccessibility("В избранном");
                 }
             });
         }

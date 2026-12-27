@@ -49,8 +49,19 @@ public final class MainActivity extends QuietActivity {
         "Зимний сад","Признать свои чувства","Маленькие шаги","Три в ряд","От эмоции к потребности","Сделать момент чуть легче","Найди цифру"};
     static final String[] DETAILS={"Ровный счёт и раскрывающийся цветок","От пяти вещей вокруг до одного вкуса",
         "Тепло, свежесть, звуки и прикосновения","Мягкое расслабление мышц","Пять движений с показом",
-        "Найти оттенки у Ван Гога","Отыскать детали на трёх картинах","Погладить, покормить или поиграть",
-        "Побыть в зимнем саду и вырастить цветы","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут","Собрать шесть групп без спешки","Понять, чего хочется и что может помочь","Выбрать посильное действие на сейчас","Отыскать одну цифру в сетке 9 × 9"};
+        "Найти 15 оттенков на солнечном пейзаже","Отыскать детали на трёх картинах","Погладить, покормить или поиграть",
+        "Выбрать уход для каждого растения","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут","Собрать девять групп без спешки","Понять, чего хочется и что может помочь","Выбрать посильное действие на сейчас","Отыскать одну цифру в сетке 9 × 9"};
+    WallpaperSave pendingWallpaper;
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        if(WallpaperSave.result(this,requestCode,resultCode,data))return;
+        super.onActivityResult(requestCode,resultCode,data);
+    }
+
+    void wallpaper(String phrase){
+        Wallpaper.open(this,phrase,restorePoint());
+    }
+
+    final Praise praise = new Praise();
     private final Random random=new Random();
     private int initial=-1;
     private String previous="";
@@ -168,21 +179,30 @@ public final class MainActivity extends QuietActivity {
         LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(LinearLayout.VERTICAL);
         wrap.setBackground(new OliveStroke());wrap.setPadding(dp(26),dp(22),dp(24),dp(13));add(wrap,-2);
         TextView quote=new TextView(this);quote.setText("«"+line+"»");quote.setTextSize(20);quote.setTextColor(0xfffffcf1);
-        quote.setTypeface(Typeface.SERIF,Typeface.ITALIC);wrap.addView(quote);
+        quote.setTypeface(Typeface.SERIF,Typeface.ITALIC);
+        quote.setContentDescription(line+" Открыть как обои");
+        quote.setFocusable(true);
+        quote.setOnClickListener(v->wallpaper(line));
+        wrap.addView(quote);
         Button keep=new Button(this);keep.setAllCaps(false);keep.setTextColor(Color.WHITE);keep.setTextSize(15);
         keep.setBackgroundColor(Color.TRANSPARENT);keep.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-        keep.setPadding(0,0,0,0);keep.setText(saved.contains(line)?"♥  В моих словах":"♡  Сохранить фразу");
+        keep.setPadding(0,0,0,0);keep.setText(saved.contains(line)?"♥  Мои слова":"♡  Сохранить");
         keep.setOnClickListener(v->{
-            if(!saved.contains(line)){record(entry("word",line));if(!storageAvailable())return;saved.add(line);keep.setText("♥  В моих словах");}
+            if(!saved.contains(line)){record(entry("word",line));if(!storageAvailable())return;saved.add(line);keep.setText("♥  Мои слова");}
             else new Journal(this).words();
         });
         keep.setMinHeight(dp(48));
+        Button image=new Button(this);
+        image.setBackgroundColor(Color.TRANSPARENT);image.setMinHeight(dp(48));image.setAllCaps(false);
+        image.setText("Обои");image.setTextColor(Color.WHITE);image.setTextSize(15);
+        image.setPadding(dp(4),0,dp(4),0);image.setMinWidth(dp(58));image.setMinimumWidth(dp(58));
+        image.setOnClickListener(v->wallpaper(line));
         Button hide=new Button(this);
         hide.setText("Скрыть");hide.setTextSize(14);hide.setAllCaps(false);hide.setTextColor(Color.WHITE);
         hide.setBackgroundColor(Color.TRANSPARENT);hide.setOnClickListener(v->wrap.setVisibility(View.GONE));
-        hide.setMinHeight(dp(48));hide.setPadding(0,0,0,0);hide.setMinWidth(dp(62));
+        hide.setMinHeight(dp(48));hide.setPadding(0,0,0,0);hide.setMinWidth(dp(62));hide.setMinimumWidth(dp(62));
         LinearLayout actions=new LinearLayout(this);
-        actions.addView(keep,new LinearLayout.LayoutParams(0,-2,1));actions.addView(hide);wrap.addView(actions);
+        actions.addView(keep,new LinearLayout.LayoutParams(0,-2,1));actions.addView(image);actions.addView(hide);wrap.addView(actions);
     }
 
     void choose(){
@@ -220,7 +240,7 @@ public final class MainActivity extends QuietActivity {
     }
 
     void before(int n){
-         initial=-1;
+        initial=-1;
         page(NAMES[n],this::choose);
         heading("Перед началом");
         text("Насколько тебе сейчас тяжело? Если не хочется выбирать балл, можно сразу начать.");
@@ -247,7 +267,9 @@ public final class MainActivity extends QuietActivity {
             "Что сейчас в теле и в мыслях? Дай себе немного времени.",
             "Удалось ли хоть немного выдохнуть? Любой ответ здесь уместен."};
         String question=questions[random.nextInt(questions.length)];
-        text(question);say("Как ты сейчас? "+question);
+        String kind=praise.care();
+        heading(kind).setTag("praise");
+        text(question);say(kind+" Как ты сейчас? "+question);
         int[] end={-1};
         label("По желанию · 0 — спокойно, 10 — очень тяжело",15);
         scale("Насколько тебе сейчас тяжело?",-1,n->{end[0]=n;updateLog(n,"",null,false);});

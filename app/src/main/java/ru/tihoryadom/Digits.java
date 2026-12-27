@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.Random;
 
 final class Digits {
+    private static final String[] NUMBER = {"","единица","двойка","тройка","четвёрка","пятёрка","шестёрка","семёрка","восьмёрка","девятка"};
     private static final int SIDE = 9, SIZE = SIDE * SIDE;
     // Each group contains only distractors resembling the corresponding numeral.
     private static final String[] SIMILAR = {
@@ -134,7 +135,8 @@ final class Digits {
             grid.getChildAt(position).setSelected(true);
             hint.setVisibility(View.GONE);
             more.setVisibility(View.VISIBLE);
-            note = "Вот и " + target + "! Можно закончить или поискать ещё одну цифру.";
+            note = "Вот она, " + NUMBER[target] + "! " + a.praise.found();
+            status.setTag("success");
         } else {
             note = "Здесь " + digits[cell] + ". Ищем " + target + " в своём темпе.";
         }
