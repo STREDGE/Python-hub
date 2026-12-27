@@ -22,7 +22,31 @@ import java.util.Random;
 /** A short match-three practice. All state resolves before the optional visual transition. */
 final class Triples {
     private static final int N = 6, SIZE = N*N, GOAL = 9;
-    private static final String[] NAMES = {"Корона", "Цветок", "Капля", "Пузырёк", "Листик"};
+    private static final String[] NAMES = {"Корона", "Цветок", "Капля", "Пузырёк", "Листик",
+            "Звезда", "Сердце", "Кристалл", "Ракушка", "Рыбка"};
+    private static final String NEXT_THEME = "triples.theme.next";
+    private static final class Theme {
+        final String name;
+        final int top, bottom;
+        final int[] pieces;
+
+        Theme(String name, int top, int bottom, int... pieces) {
+            this.name = name;
+            this.top = top;
+            this.bottom = bottom;
+            this.pieces = pieces;
+        }
+    }
+
+    // One slot per color family; matching, speech and drawing share the same selection.
+    private static final Theme[] THEMES = {
+        new Theme("Утренний сад",     0xffa4b489, 0xff49673c, 0,1,2,3,4),
+        new Theme("Морской берег",    0xff8bc4ca, 0xff326e80, 5,1,2,8,9),
+        new Theme("Лавка чудес",       0xffcf9a87, 0xff894e59, 0,6,7,3,4),
+        new Theme("Подводный дворец", 0xff6abcb2, 0xff266961, 0,6,2,8,9),
+        new Theme("Звёздная поляна",   0xffaaa1cb, 0xff534a79, 5,1,7,3,4)
+    };
+    private Theme theme = THEMES[0];
     private static final String INTRO = "Меняй местами соседние фишки по горизонтали или вертикали. Собери девять групп. В каждой — не меньше трёх одинаковых фишек в ряд.";
     private static final String PRAISE = "Девять групп! Как здорово у тебя получилось!";
     private static final int SWAP_MS = 165, MATCH_MS = 450, EXTRA_MS = 330;
@@ -51,6 +75,18 @@ final class Triples {
 
     void open() {
         a.page("Три в ряд", a::choose);
+        int index;
+        try {
+            index = Math.floorMod(Integer.parseInt(a.read(NEXT_THEME)), THEMES.length);
+        } catch (NumberFormatException firstPlay) {
+            index = 0;
+        }
+        theme = THEMES[index];
+        a.save(NEXT_THEME, Integer.toString((index + 1) % THEMES.length));
+        TextView title = a.label(theme.name, 16);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setLetterSpacing(.035f);
+        title.setTextColor(theme.bottom);
         collected = 0;
         selected = -1;
         suggested = null;
@@ -75,7 +111,7 @@ final class Triples {
         a.button("Завершить упражнение", a::finishExercise);
         a.onLeave(this::stop);
         display("Считаются только ряды от твоего хода. Пересечение даёт две группы. Можно закончить в любой момент.");
-        a.say(INTRO);
+        a.say(theme.name + ". " + INTRO);
     }
 
     int groups() {
@@ -89,14 +125,14 @@ final class Triples {
     }
 
     private void place(boolean guarantee) {
-        int first = random.nextInt(NAMES.length);
+        int first = random.nextInt(theme.pieces.length);
         for (int i = 0; i < SIZE; i++) {
-            int value = random.nextInt(NAMES.length);
+            int value = random.nextInt(theme.pieces.length);
             if (guarantee && (i == 0 || i == 2 || i == N + 1)) value = first;
-            if (guarantee && i == 1 && value == first) value = (first + 1) % NAMES.length;
+            if (guarantee && i == 1 && value == first) value = (first + 1) % theme.pieces.length;
             while ((i%N >= 2 && cells[i-1] == value && cells[i-2] == value) ||
                     (i >= 2*N && cells[i-N] == value && cells[i-2*N] == value)) {
-                value = (value + 1) % NAMES.length;
+                value = (value + 1) % theme.pieces.length;
             }
             cells[i] = value;
         }
@@ -175,7 +211,7 @@ final class Triples {
                 dest -= N;
             }
             while (dest >= 0) {
-                cells[dest] = random.nextInt(NAMES.length);
+                cells[dest] = random.nextInt(theme.pieces.length);
                 source[dest] = -1;
                 dest -= N;
             }
@@ -183,7 +219,7 @@ final class Triples {
     }
 
     private String location(int i) {
-        return NAMES[cells[i]] + ", ряд " + (i/N+1) + ", столбец " + (i%N+1);
+        return NAMES[theme.pieces[cells[i]]] + ", ряд " + (i/N+1) + ", столбец " + (i%N+1);
     }
 
     private void display(String words) {
@@ -232,8 +268,8 @@ final class Triples {
         if (other < 0 || Math.abs(i%N-other%N) + Math.abs(i/N-other/N) != 1) {
             selected = i;
             if (!isHint(i)) suggested = null;
-            display(NAMES[cells[i]] + ". Теперь коснись фишки рядом.");
-            a.say(NAMES[cells[i]] + ". Выбери соседнюю фишку.");
+            display(NAMES[theme.pieces[cells[i]]] + ". Теперь коснись фишки рядом.");
+            a.say(NAMES[theme.pieces[cells[i]]] + ". Выбери соседнюю фишку.");
             return;
         }
         selected = -1;
@@ -335,7 +371,7 @@ final class Triples {
     private final class Board extends ViewGroup {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final LinearGradient tray = new LinearGradient(0,0,180,360,
-                0xffa4b489,0xff65805d,Shader.TileMode.CLAMP);
+                theme.top,theme.bottom,Shader.TileMode.CLAMP);
         private final RectF rect = new RectF();
         private int size, left;
         private static final int MOSS = 0xff365e40;
@@ -448,13 +484,14 @@ final class Triples {
         private void stamp(Canvas c, int kind, float x, float y, float scale) {
             float half = 30*scale;
             rect.set(x-half, y-half, x+half, y+half);
-            c.drawBitmap(Art.images[kind], null, rect, p);
+            int sprite = kind == Art.TILE ? kind : theme.pieces[kind];
+            c.drawBitmap(Art.images[sprite], null, rect, p);
         }
     }
 
-    /** Rasterize the six reusable sprites once. Frames only position cached bitmaps. */
+    /** Rasterize the reusable sprites once. Frames only position cached bitmaps. */
     private static final class Art {
-        static final int TILE = 5;
+        static final int TILE = 10;
         private static final int PX = 192;
         static final Bitmap[] images = new Art().make();
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
@@ -482,6 +519,11 @@ final class Triples {
                     case 2 -> water();
                     case 3 -> bubbles();
                     case 4 -> leaf();
+                    case 5 -> star();
+                    case 6 -> heart();
+                    case 7 -> jewel();
+                    case 8 -> shell();
+                    case 9 -> fish();
                     case TILE -> tile();
                 }
             }
@@ -606,6 +648,105 @@ final class Triples {
             fill(0xfffffeff); c.drawCircle(-3,-10,1.8f,p);
             stud(13,-14,7.2f,0xff75509d,0xfffffcff,0xffc9b0ee);
             stud(16,12,3.9f,0xff75509d,0xfffffcff,0xffc3a5ec);
+        }
+
+        private void star() {
+            path.rewind();
+            path.moveTo(0,-22);
+            path.lineTo(7,-8); path.lineTo(22,-6);
+            path.lineTo(11,5); path.lineTo(14,20);
+            path.lineTo(0,13); path.lineTo(-14,20);
+            path.lineTo(-11,5); path.lineTo(-22,-6);
+            path.lineTo(-7,-8); path.close();
+            gradient(-20,17,0xfffff79b,0xffffc442,0xffdf7c0b);
+            c.drawPath(path,p);
+            line(0xff9a5112,2.1f); c.drawPath(path,p);
+            c.save();
+            for (int i=0; i<5; i++) {
+                line(0xfffce886,2.6f); c.drawLine(-1,-5,0,-13,p);
+                fill(0xffbd6416); c.drawCircle(0,-7,1.3f,p);
+                c.rotate(72);
+            }
+            c.restore();
+            stud(0,0,4.2f,0xffbe731d,0xffffffcf,0xfff69913);
+        }
+
+        private void heart() {
+            path.rewind();
+            path.moveTo(0,20);
+            path.cubicTo(-9,12,-21,5,-21,-7);
+            path.cubicTo(-21,-19,-7,-22,0,-12);
+            path.cubicTo(7,-22,21,-19,21,-7);
+            path.cubicTo(21,5,9,12,0,20);
+            path.close();
+            glow(-8,-11,32,0xffffaea3,0xffed5263,0xffb01948);
+            c.drawPath(path,p);
+            line(0xff8c2345,1.9f); c.drawPath(path,p);
+            line(0xffffe2cf,3f); c.drawArc(-17,-14,-3,1,192,77,false,p);
+            fill(0xffffeddd); c.drawCircle(-16,-3,1.5f,p);
+            line(0xfff18575,1.7f); c.drawLine(1,14,9,7,p);
+        }
+
+        private void jewel() {
+            path.rewind();
+            path.moveTo(-12,-16); path.lineTo(12,-16);
+            path.lineTo(22,-5); path.lineTo(0,20);
+            path.lineTo(-22,-5); path.close();
+            gradient(-16,18,0xff9ddcfb,0xff4a95ed,0xff164297);
+            c.drawPath(path,p);
+            line(0xff234786,2.2f); c.drawPath(path,p);
+            path.rewind();
+            path.moveTo(-8,-5); path.lineTo(0,-15);
+            path.lineTo(8,-5); path.lineTo(0,17);
+            path.close();
+            gradient(-12,16,0xffd5ffff,0xff76d5ff,0xff3170c5);
+            c.drawPath(path,p);
+            line(0xffc7f7ff,1.6f);
+            c.drawLine(-19,-5,19,-5,p);
+            c.drawLine(-11,-15,-8,-5,p); c.drawLine(11,-15,8,-5,p);
+            line(0xfff7ffff,2.2f); c.drawLine(-16,-8,-12,-12,p);
+        }
+
+        private void shell() {
+            path.rewind();
+            path.moveTo(-7,15);
+            path.lineTo(-20,-2);
+            path.quadTo(-24,-11,-15,-11);
+            path.quadTo(-15,-19,-6,-16);
+            path.quadTo(0,-24,6,-16);
+            path.quadTo(15,-19,15,-11);
+            path.quadTo(24,-11,20,-2);
+            path.lineTo(7,15);
+            path.close();
+            gradient(-19,15,0xffedceff,0xffb484d5,0xff764583);
+            c.drawPath(path,p);
+            line(0xff764883,2); c.drawPath(path,p);
+            for (int i=-2; i<=2; i++) {
+                float y = -16 + i*i*2.7f;
+                line(0xff89529c,2.5f); c.drawLine(i*2,11,i*7.9f,y,p);
+                line(0xfff5e1fc,1.8f); c.drawLine(i*2-1,9,i*7.9f-1,y,p);
+            }
+            fill(0xff995799); c.drawRoundRect(-9,12,9,18,3,3,p);
+            stud(0,11,5.3f,0xff7c4584,0xffffffff,0xffffcecc);
+        }
+
+        private void fish() {
+            path.rewind();
+            path.moveTo(9,0);
+            path.lineTo(21,-12); path.quadTo(18,0,21,12);
+            path.close();
+            gradient(-10,10,0xffa6e391,0xff60c181,0xff207957);
+            c.drawPath(path,p);
+            line(0xff1d684d,1.8f); c.drawPath(path,p);
+            fill(0xff419c6b); c.drawOval(-8,-18,8,-6,p);
+            glow(-8,-7,24,0xffc1f594,0xff55c685,0xff14785e);
+            c.drawOval(-22,-13,14,14,p);
+            line(0xff1d6043,2); c.drawOval(-22,-13,14,14,p);
+            line(0xffc8f299,2.5f); c.drawArc(-11,-9,3,10,-70,140,false,p);
+            line(0xff218363,1.7f); c.drawArc(-5,-6,9,7,-66,132,false,p);
+            fill(0xffffffff); c.drawCircle(-12,-1,4.9f,p);
+            fill(0xff173e36); c.drawCircle(-13,-1,3.4f,p);
+            fill(0xffffffff); c.drawCircle(-14,-2,1.1f,p);
         }
 
         private void leaf() {
