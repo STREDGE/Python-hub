@@ -1,0 +1,491 @@
+package ru.tihoryadom;
+
+import android.app.AlertDialog;
+import android.app.DatePickerDialog;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+final class Journal {
+    private static final Locale RU = new Locale("ru");
+    private static final int INK = 0xff273d2d, GREEN = 0xff4c6848, PALE = 0xffe6eedb;
+    private static final int BEFORE = 0xff985b38, AFTER = 0xff397064;
+    private static final String[] MONTHS = {"Январь","Февраль","Март","Апрель","Май","Июнь",
+        "Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"};
+    private static final String[] KEYS = {"cause", "emotions", "thoughts", "body", "help", "note"};
+    private static final String[] LABELS = {"Что произошло", "Эмоции", "Мысли", "Ощущения в теле",
+        "Что помогло", "Заметка"};
+    private final MainActivity a;
+    private LocalDate focus = LocalDate.now();
+    private int period = 1;
+
+    Journal(MainActivity a) { this.a = a; }
+
+    private static void set(JSONObject entry, String key, Object value) {
+        try { entry.put(key, value); }
+        catch (JSONException e) { throw new IllegalArgumentException(e); }
+    }
+
+    private static LocalDate date(JSONObject entry) {
+        return Instant.ofEpochMilli(entry.optLong("time")).atZone(ZoneId.systemDefault()).toLocalDate();
+    }
+
+    private static String stamp(JSONObject entry) {
+        return Instant.ofEpochMilli(entry.optLong("time")).atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("d MMMM yyyy · HH:mm", RU));
+    }
+
+    private static String dayLabel(LocalDate d) {
+        return d.format(DateTimeFormatter.ofPattern("d MMMM yyyy", RU));
+    }
+
+    private List<JSONObject> items(String... types) {
+        JSONArray array = a.entries();
+        List<JSONObject> out = new ArrayList<>();
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject e = array.optJSONObject(i);
+            if (e == null) continue;
+            for (String type : types) {
+                if (type.equals(e.optString("type"))) { out.add(e); break; }
+            }
+        }
+        out.sort(Comparator.comparingLong(e -> e.optLong("time")));
+        return out;
+    }
+
+    private void replace(JSONObject original, JSONObject replacement, Runnable back) {
+        JSONArray all = a.entries();
+        JSONArray next = new JSONArray();
+        boolean found = false;
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject e = all.optJSONObject(i);
+            if (!found && e != null && e.toString().equals(original.toString())) {
+                found = true;
+                if (replacement != null) next.put(replacement);
+            } else next.put(all.opt(i));
+        }
+        if (found) a.replaceEntries(next);
+        back.run();
+    }
+
+    private void remove(JSONObject e, Runnable back) {
+        a.soft("Удалить запись", () -> new AlertDialog.Builder(a)
+            .setTitle("Удалить эту запись?")
+            .setMessage("Восстановить её не получится.")
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Удалить", (dialog, which) -> replace(e, null, back)).show());
+    }
+
+    private LinearLayout row(int height) {
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        a.add(row, height);
+        return row;
+    }
+
+    private TextView cell(LinearLayout row, String label, int size, int bg, boolean chosen, Runnable click) {
+        TextView t = new TextView(a);
+        t.setText(label);
+        t.setTextSize(size);
+        t.setGravity(Gravity.CENTER);
+        t.setTextColor(INK);
+        if (chosen) t.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(bg);
+        shape.setCornerRadius(a.dp(12));
+        if (chosen) shape.setStroke(a.dp(2), GREEN);
+        t.setBackground(shape);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+        lp.setMargins(a.dp(1), a.dp(2), a.dp(1), a.dp(2));
+        row.addView(t, lp);
+        if (click != null) t.setOnClickListener(v -> click.run());
+        return t;
+    }
+
+    private LocalDate start() {
+        if (period == 0) return focus.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        return period == 1 ? focus.withDayOfMonth(1) : focus.withDayOfYear(1);
+    }
+
+    private LocalDate shift(LocalDate d, int n) {
+        if (period == 0) return d.plusWeeks(n);
+        return period == 1 ? d.plusMonths(n) : d.plusYears(n);
+    }
+
+    private List<JSONObject> window() {
+        LocalDate left = start(), right = shift(left, 1);
+        List<JSONObject> entries = items("diary", "exercise");
+        entries.removeIf(e -> date(e).isBefore(left) || !date(e).isBefore(right));
+        return entries;
+    }
+
+    private String range() {
+        if (period == 2) return String.valueOf(focus.getYear());
+        if (period == 1) return MONTHS[focus.getMonthValue()-1] + " " + focus.getYear();
+        return start().format(DateTimeFormatter.ofPattern("d MMM", RU)) + " – "
+            + start().plusDays(6).format(DateTimeFormatter.ofPattern("d MMM yy", RU));
+    }
+
+    private void controls(Runnable refresh) {
+        LinearLayout choices = row(52);
+        String[] names = {"Неделя", "Месяц", "Год"};
+        for (int i = 0; i < names.length; i++) {
+            int p = i;
+            cell(choices, names[p], 15, p == period ? PALE : 0, p == period,
+                () -> { period = p; refresh.run(); });
+        }
+        LinearLayout arrows = row(56);
+        cell(arrows, "‹", 25, PALE, false, () -> { focus = shift(focus, -1); refresh.run(); })
+            .setContentDescription("Предыдущий период");
+        TextView title = cell(arrows, range(), 15, 0, false, null);
+        ((LinearLayout.LayoutParams) title.getLayoutParams()).weight = 4;
+        boolean canNext = !shift(start(), 1).isAfter(LocalDate.now());
+        cell(arrows, "›", 25, canNext ? PALE : 0, false, canNext ? () -> {
+            focus = shift(focus, 1);
+            if (focus.isAfter(LocalDate.now())) focus = LocalDate.now();
+            refresh.run();
+        } : null).setAlpha(canNext ? 1f : .3f);
+        arrows.getChildAt(2).setContentDescription("Следующий период");
+    }
+
+    private static int score(JSONObject e) {
+        int after = e.optInt("after", -1);
+        return after >= 0 ? after : e.optInt("before", -1);
+    }
+
+    private int mean(List<JSONObject> list, LocalDate d, boolean byMonth) {
+        int sum = 0, count = 0;
+        for (JSONObject e : list) {
+            LocalDate day = date(e);
+            if (!(byMonth ? day.getMonth() == d.getMonth() : day.equals(d))) continue;
+            int value = score(e);
+            if (value >= 0 && value <= 10) { sum += value; count++; }
+        }
+        return count == 0 ? -1 : Math.round((float)sum / count);
+    }
+
+    private void calendar(List<JSONObject> list) {
+        if (period == 2) {
+            for (int i = 0; i < 12; i += 3) {
+                LinearLayout line = row(68);
+                for (int j = i; j < i + 3; j++) {
+                    LocalDate month = start().plusMonths(j);
+                    int rating = mean(list, month, true);
+                    boolean future = month.isAfter(LocalDate.now());
+                    cell(line, MONTHS[j] + "\n" + (rating < 0 ? "·" : rating), 14,
+                        rating < 0 ? PALE : a.scoreColor(rating), focus.getMonth() == month.getMonth(),
+                        future ? null : () -> { focus = month; period = 1; open(); })
+                        .setAlpha(future ? .35f : 1f);
+                }
+            }
+        } else {
+            LinearLayout labels = row(32);
+            for (String name : new String[]{"Пн","Вт","Ср","Чт","Пт","Сб","Вс"})
+                cell(labels, name, 12, 0, false, null);
+            int pad = start().getDayOfWeek().getValue() - 1;
+            int n = period == 0 ? 7 : start().lengthOfMonth();
+            for (int i = -pad; i < n; i += 7) {
+                LinearLayout line = row(58);
+                for (int j = i; j < i + 7; j++) {
+                    if (j < 0 || j >= n) { cell(line, "", 12, 0, false, null); continue; }
+                    LocalDate d = start().plusDays(j);
+                    int rating = mean(list, d, false);
+                    boolean future = d.isAfter(LocalDate.now());
+                    TextView t = cell(line, d.getDayOfMonth() + "\n" + (rating < 0 ? "·" : rating), 13,
+                        rating < 0 ? PALE : a.scoreColor(rating), focus.equals(d),
+                        future ? null : () -> { focus = d; open(); });
+                    t.setContentDescription(dayLabel(d) + (rating < 0 ? ", нет оценки" : ", тревога " + rating));
+                    if (future) t.setAlpha(.35f);
+                }
+            }
+        }
+        a.text("Вторая строка — средняя тревога за " + (period == 2 ? "месяц" : "день")
+            + " от 0 до 10. Учитывается последняя оценка каждой записи. Точка означает, что оценок нет.");
+    }
+
+    void open() {
+        a.page("Дневник", a::home);
+        a.button("Добавить запись", () -> editor(null));
+        a.soft("Динамика тревоги", this::analytics);
+        controls(this::open);
+        List<JSONObject> list = window();
+        calendar(list);
+        if (!focus.equals(LocalDate.now())) a.soft("Сегодня", () -> { focus = LocalDate.now(); open(); });
+        if (period == 2) { a.text("Выберите месяц, чтобы открыть его календарь."); return; }
+        a.heading(dayLabel(focus));
+        int count = 0;
+        for (int i = list.size()-1; i >= 0; i--) {
+            JSONObject e = list.get(i);
+            if (!focus.equals(date(e))) continue;
+            detail(e, this::open, false);
+            count++;
+        }
+        if (count == 0) a.text("На этот день записей пока нет.");
+    }
+
+    private void editor(JSONObject old) {
+        a.page(old == null ? "Новая запись" : "Изменить запись", this::open);
+        JSONObject data = old == null ? new JSONObject() : old;
+        LocalDate[] day = {old == null ? focus : date(old)};
+        TextView pick = a.soft(dayLabel(day[0]), () -> {});
+        pick.setOnClickListener(v -> {
+            DatePickerDialog dialog = new DatePickerDialog(a, (picker, y, m, d) -> {
+                day[0] = LocalDate.of(y,m+1,d);
+                pick.setText(dayLabel(day[0]));
+            }, day[0].getYear(), day[0].getMonthValue()-1, day[0].getDayOfMonth());
+            dialog.getDatePicker().setMaxDate(System.currentTimeMillis());
+            dialog.show();
+        });
+        int[] scores = {data.optInt("before",-1), data.optInt("after",-1)};
+        a.scale("Тревога в начале", scores[0], value -> scores[0] = value);
+        EditText[] fields = new EditText[KEYS.length];
+        for (int i=0; i<KEYS.length; i++) {
+            fields[i] = a.input(LABELS[i]);
+            fields[i].setText(data.optString(KEYS[i]));
+        }
+        a.scale("Тревога сейчас · по желанию", scores[1], value -> scores[1] = value);
+        CheckBox meeting = new CheckBox(a);
+        meeting.setText("На следующую встречу");
+        meeting.setTextColor(INK);
+        meeting.setChecked(data.optBoolean("meeting"));
+        a.add(meeting, 56);
+        a.button("Сохранить", () -> {
+            JSONObject e = new JSONObject();
+            set(e, "type", "diary");
+            LocalTime time = old == null ? LocalTime.now() :
+                Instant.ofEpochMilli(old.optLong("time")).atZone(ZoneId.systemDefault()).toLocalTime();
+            long millis = day[0].atTime(time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            set(e, "time", Math.min(millis,System.currentTimeMillis()));
+            set(e, "before", scores[0]);
+            set(e, "after", scores[1]);
+            set(e, "meeting", meeting.isChecked());
+            boolean filled = scores[0] >= 0 || scores[1] >= 0;
+            for (int i=0; i<KEYS.length; i++) {
+                String s = fields[i].getText().toString().trim();
+                if (!s.isEmpty()) { set(e, KEYS[i], s); filled = true; }
+            }
+            if (!filled) { fields[0].setError("Добавьте оценку или несколько слов"); fields[0].requestFocus(); return; }
+            focus = day[0];
+            if (period == 2) period = 1;
+            if (old == null) { a.record(e); open(); } else replace(old, e, this::open);
+        });
+    }
+
+    private static String values(JSONObject e) {
+        int before = e.optInt("before",-1), after = e.optInt("after",-1);
+        if (before >= 0 && after >= 0) return "До " + before + "   →   после " + after;
+        if (before >= 0) return "Тревога в начале · " + before;
+        return after < 0 ? "" : "Тревога после · " + after;
+    }
+
+    private void detail(JSONObject e, Runnable back, boolean meeting) {
+        boolean diary = "diary".equals(e.optString("type"));
+        a.text(stamp(e) + (diary ? "" : "\n" + e.optString("name", "Практика")));
+        int rating = score(e);
+        if (rating >= 0 && rating <= 10) {
+            TextView mark = a.card(values(e));
+            mark.setBackgroundColor(a.scoreColor(rating));
+            mark.setTextColor(INK);
+        }
+        StringBuilder lines = new StringBuilder(e.optString("change"));
+        for (int i=0; i<KEYS.length; i++) {
+            String s = e.optString(KEYS[i]);
+            if (s.isEmpty()) continue;
+            if (lines.length() > 0) lines.append("\n\n");
+            lines.append(LABELS[i]).append("\n").append(s);
+        }
+        if (lines.length() > 0) a.card(lines.toString());
+        if (diary && !meeting) a.soft("Изменить", () -> editor(e));
+        boolean marked = e.optBoolean("meeting");
+        a.soft(marked ? "Убрать из плана встречи" : "На следующую встречу", () -> {
+            JSONObject copy;
+            try { copy = new JSONObject(e.toString()); }
+            catch (JSONException error) { throw new IllegalStateException(error); }
+            set(copy, "meeting", !marked);
+            replace(e, copy, back);
+        });
+        if (!meeting) remove(e, back);
+    }
+
+    private void analytics() {
+        a.page("Динамика тревоги", this::open);
+        controls(this::analytics);
+        List<JSONObject> all = window();
+        List<JSONObject> pairs = new ArrayList<>();
+        int sumBefore = 0, sumAfter = 0, lower = 0;
+        for (JSONObject e : all) {
+            int before = e.optInt("before",-1), after = e.optInt("after",-1);
+            if (before < 0 || before > 10 || after < 0 || after > 10) continue;
+            pairs.add(e);
+            sumBefore += before;
+            sumAfter += after;
+            if (after < before) lower++;
+        }
+        int n = pairs.size();
+        a.text("Всего записей и практик · " + all.size() + "\nС двумя оценками · " + n);
+        if (n == 0) {
+            a.card("Здесь появится сравнение, когда вы укажете тревогу до и после в одной записи.");
+            return;
+        }
+        a.heading("Средняя тревога");
+        a.card(String.format(RU, "До %.1f   →   после %.1f\nТревога снизилась в %d из %d случаев.",
+            (double)sumBefore/n, (double)sumAfter/n, lower, n));
+        int from = Math.max(0, n - 14);
+        a.text("Последние пары оценок по времени, слева направо. Для каждой пары первая точка — до, вторая — после.");
+        LinearLayout legend = row(40);
+        cell(legend,"●  До",15,0,false,null).setTextColor(BEFORE);
+        cell(legend,"●  После",15,0,false,null).setTextColor(AFTER);
+        View chart = new View(a) {
+            final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                float left = a.dp(26), top = a.dp(16), h = getHeight() - top*2;
+                float width = (getWidth()-left-a.dp(4))/(n-from);
+                paint.setTextSize(a.dp(12));
+                for (int line = 0; line <= 10; line += 2) {
+                    float y = top + h*(10-line)/10;
+                    paint.setColor(INK);
+                    canvas.drawText(String.valueOf(line), 0, y+a.dp(4), paint);
+                    paint.setColor(0xffd5ddca);
+                    paint.setStrokeWidth(a.dp(1));
+                    canvas.drawLine(left, y, getWidth(), y, paint);
+                }
+                for (int i = from; i<n; i++) {
+                    JSONObject e = pairs.get(i);
+                    float x = left + width*(i-from+.5f);
+                    float offset = Math.min(width*.22f,a.dp(9));
+                    float y1 = top+h*(10-e.optInt("before"))/10;
+                    float y2 = top+h*(10-e.optInt("after"))/10;
+                    paint.setColor(0xffa4aa91);
+                    paint.setStrokeWidth(a.dp(2));
+                    canvas.drawLine(x-offset,y1,x+offset,y2,paint);
+                    float radius = Math.min(a.dp(5), offset);
+                    paint.setColor(BEFORE);
+                    canvas.drawCircle(x-offset,y1,radius,paint);
+                    paint.setColor(AFTER);
+                    canvas.drawCircle(x+offset,y2,radius,paint);
+                }
+            }
+        };
+        chart.setContentDescription("График оценок от 0 до 10. Значения приведены под графиком.");
+        a.add(chart, 210);
+        for (int i = from; i<n; i++) {
+            JSONObject e = pairs.get(i);
+            a.soft(stamp(e) + "\n" + values(e), () -> { focus = date(e); period = 1; open(); });
+        }
+    }
+
+    private boolean required(EditText field) {
+        if (!field.getText().toString().trim().isEmpty()) return true;
+        field.setError("Напишите несколько слов");
+        field.requestFocus();
+        return false;
+    }
+
+    void words() {
+        a.page("Мои слова поддержки", a::home);
+        a.text("Как бы вы поддержали близкого человека, если бы ему сейчас было так же?");
+        EditText field = a.input("Слова для себя");
+        a.button("Добавить фразу", () -> {
+            if (!required(field)) return;
+            JSONObject e = new JSONObject();
+            set(e, "type", "word");
+            set(e, "note", field.getText().toString().trim());
+            a.record(e);
+            words();
+        });
+        List<JSONObject> list = items("word");
+        for (int i = list.size()-1; i>=0; i--) {
+            JSONObject e = list.get(i);
+            a.card(e.optString("note"));
+            remove(e, this::words);
+        }
+    }
+
+    void joy() {
+        a.page("Копилка радости", a::home);
+        a.text("Можно сохранить даже небольшой приятный момент.");
+        EditText action = a.input("Что порадовало?");
+        int[] pleasure = {-1};
+        a.scale("Удовольствие · по желанию", -1, n -> pleasure[0] = n);
+        EditText note = a.input("Что хочется запомнить?");
+        EditText next = a.input("Что хочется повторить?");
+        a.button("Сохранить в копилку", () -> {
+            if (!required(action)) return;
+            JSONObject e = new JSONObject();
+            set(e,"type","joy");
+            set(e,"action",action.getText().toString().trim());
+            set(e,"pleasure",pleasure[0]);
+            set(e,"note",note.getText().toString().trim());
+            set(e,"next",next.getText().toString().trim());
+            a.record(e);
+            joy();
+        });
+        List<JSONObject> list = items("joy");
+        for (int i = list.size()-1; i>=0; i--) {
+            JSONObject e = list.get(i);
+            a.text(stamp(e));
+            String s = e.optString("action");
+            if (e.optInt("pleasure",-1) >= 0) s += "\nУдовольствие · " + e.optInt("pleasure") + "/10";
+            if (!e.optString("note").isEmpty()) s += "\n" + e.optString("note");
+            if (!e.optString("next").isEmpty()) s += "\nНа будущее · " + e.optString("next");
+            a.card(s);
+            remove(e, this::joy);
+        }
+    }
+
+    void therapy() {
+        a.page("На следующую встречу", a::home);
+        a.text("Здесь можно собрать темы для разговора с психологом. Ничего не отправляется автоматически.");
+        EditText note = a.input("Моя заметка");
+        EditText question = a.input("Вопрос психологу");
+        a.button("Добавить в план встречи", () -> {
+            String q = question.getText().toString().trim();
+            if (q.isEmpty() && !required(note)) return;
+            JSONObject e = new JSONObject();
+            set(e,"type","therapy");
+            set(e,"note",note.getText().toString().trim());
+            set(e,"question",q);
+            a.record(e);
+            therapy();
+        });
+        List<JSONObject> list = items("therapy");
+        for (int i = list.size()-1; i>=0; i--) {
+            JSONObject e = list.get(i);
+            a.text(stamp(e));
+            String s = e.optString("note"), q = e.optString("question");
+            if (!q.isEmpty()) s += (s.isEmpty() ? "" : "\n\n") + "Вопрос\n" + q;
+            a.card(s);
+            remove(e, this::therapy);
+        }
+        a.heading("Из дневника");
+        List<JSONObject> diary = items("diary","exercise");
+        diary.removeIf(e -> !e.optBoolean("meeting"));
+        if (diary.isEmpty()) a.text("У нужной записи в дневнике нажмите «На следующую встречу».");
+        for (int i = diary.size()-1; i>=0; i--) detail(diary.get(i), this::therapy, true);
+        a.soft("Открыть дневник", this::open);
+    }
+}
