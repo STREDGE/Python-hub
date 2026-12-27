@@ -1,35 +1,49 @@
 package ru.tihoryadom;
 
 import android.animation.ValueAnimator;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Gravity;
+import android.view.animation.LinearInterpolator;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.Arrays;
 import java.util.Random;
 
 /** A short match-three practice. All state resolves before the optional visual transition. */
 final class Triples {
-    private static final int N = 6, SIZE = N*N, GOAL = 6;
+    private static final int N = 6, SIZE = N*N, GOAL = 9;
     private static final String[] NAMES = {"Корона", "Цветок", "Капля", "Пузырёк", "Листик"};
-    private static final String INTRO = "Коснись двух соседних фишек по горизонтали или вертикали, чтобы поменять их местами. Собери шесть групп. В каждой — не меньше трёх одинаковых фишек в ряд.";
+    private static final String INTRO = "Меняй местами соседние фишки по горизонтали или вертикали. Собери девять групп. В каждой — не меньше трёх одинаковых фишек в ряд.";
+    private static final String PRAISE = "Девять групп! Как здорово у тебя получилось!";
+    private static final int SWAP_MS = 165, MATCH_MS = 450, EXTRA_MS = 330;
     private final MainActivity a;
     private final Random random = new Random();
     private final int[] cells = new int[SIZE];
-    private final int[] before = new int[SIZE];
-    private final int[] source = new int[SIZE];
-    private final boolean[] removed = new boolean[SIZE];
+    private static final class Wave {
+        final int[] pieces = new int[SIZE], source = new int[SIZE];
+        final boolean[] gone = new boolean[SIZE];
+    }
+    private final Wave[] waves = {new Wave(), new Wave(), new Wave(), new Wave()};
+    private int waveCount, from, to;
+    private Progress progress;
+    private TextView score;
     private int selected = -1, collected;
     private int[] suggested;
     private Board board;
     private TextView message;
     private Button hint;
     private ValueAnimator motion;
-    private float phase = 1;
+    private float elapsed = -1;
 
     Triples(MainActivity activity) {
         a = activity;
@@ -42,6 +56,17 @@ final class Triples {
         suggested = null;
         fill();
         a.text(INTRO);
+        LinearLayout row = new LinearLayout(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        score = new TextView(a);
+        score.setTextColor(0xff365332);
+        score.setTextSize(16);
+        score.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        score.setPadding(0, 0, a.dp(14), 0);
+        row.addView(score, -2, -2);
+        progress = new Progress();
+        row.addView(progress, new LinearLayout.LayoutParams(0, a.dp(18), 1f));
+        a.add(row, -2);
         board = new Board();
         a.add(board, -2);
         message = a.card("");
@@ -49,7 +74,7 @@ final class Triples {
         hint = a.soft("Показать ход", this::suggest);
         a.button("Завершить упражнение", a::finishExercise);
         a.onLeave(this::stop);
-        display("Можно начать с любой фишки.");
+        display("Считаются только ряды от твоего хода. Пересечение даёт две группы. Можно закончить в любой момент.");
         a.say(INTRO);
     }
 
@@ -138,13 +163,15 @@ final class Triples {
         return count;
     }
 
-    private void drop(boolean[] gone) {
+    private void drop(Wave wave) {
+        boolean[] gone = wave.gone;
+        int[] source = wave.source;
         for (int col = 0; col < N; col++) {
             int dest = SIZE-N+col;
             for (int i = dest; i >= 0; i -= N) {
                 if (gone[i]) continue;
                 cells[dest] = cells[i];
-                source[dest] = source[i];
+                source[dest] = i;
                 dest -= N;
             }
             while (dest >= 0) {
@@ -167,7 +194,13 @@ final class Triples {
             tile.setSelected(i == selected);
             tile.setEnabled(collected < GOAL);
         }
-        message.setText("Собрано групп  " + collected + " из " + GOAL + ".\n" + words);
+        score.setText(collected + " из " + GOAL + " групп");
+        progress.invalidate();
+        if (collected == GOAL) {
+            message.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            message.setBackground(a.shape(0xffe6eed3, 21, 0xffc7d6a5));
+        }
+        message.setText(words);
         board.invalidate();
     }
 
@@ -211,39 +244,53 @@ final class Triples {
             a.say(note);
             return;
         }
-        swap(other, i);
-        System.arraycopy(cells, 0, before, 0, SIZE);
-        for (int j = 0; j < SIZE; j++) source[j] = j;
-        boolean[] gone = new boolean[SIZE];
-        int runs = mark(gone);
-        System.arraycopy(gone, 0, removed, 0, SIZE);
-        while (runs > 0 && collected < GOAL) {
-            collected = Math.min(GOAL, collected + runs);
-            drop(gone);
-            runs = mark(gone);
+        from = other;
+        to = i;
+        swap(from, to);
+
+        // Score only the first board produced by this move. Cascades are visual rewards.
+        waveCount = 0;
+        int manual = 0;
+        for (Wave wave : waves) {
+            int runs = mark(wave.gone);
+            if (runs == 0) break;
+            if (waveCount == 0) {
+                manual = runs;
+                collected = Math.min(GOAL, collected + runs);
+            }
+            System.arraycopy(cells, 0, wave.pieces, 0, SIZE);
+            drop(wave);
+            waveCount++;
+        }
+        // Keep even a very long cascade short, and never leave an unsolvable board.
+        boolean shuffled = (waveCount == waves.length && mark(new boolean[SIZE]) > 0)
+                || (collected < GOAL && firstMove() == null);
+        if (shuffled) {
+            fill();
+            Wave last = waves[waveCount - 1];
+            Arrays.fill(last.gone, true);
+            Arrays.fill(last.source, -1);
         }
         String note;
         if (collected == GOAL) {
-            if (runs > 0) {
-                place(false);
-                Arrays.fill(source, -1);
-            }
             hint.setVisibility(View.GONE);
-            note = "Все шесть групп собраны. Можно перевести дыхание и заметить, как тебе сейчас.";
-        } else if (firstMove() == null) {
-            fill();
-            Arrays.fill(source, -1);
-            note = "Группа собралась. На поле появились новые фишки и новые ходы.";
+            note = PRAISE;
+        } else if (shuffled) {
+            note = "Получилось! На поле появились новые фишки и новые ходы.";
+        } else if (manual > 1) {
+            note = "Сразу несколько групп за один ход! Как здорово.";
         } else {
             note = "Получилось! Можно спокойно поискать следующую группу.";
         }
         display(note);
         a.say(note);
         if (!ValueAnimator.areAnimatorsEnabled()) return;
-        motion = ValueAnimator.ofFloat(0, 1);
-        motion.setDuration(510);
+        int duration = SWAP_MS + MATCH_MS + (waveCount-1)*EXTRA_MS;
+        motion = ValueAnimator.ofFloat(0, duration);
+        motion.setDuration(duration);
+        motion.setInterpolator(new LinearInterpolator());
         motion.addUpdateListener(v -> {
-            phase = (float) v.getAnimatedValue();
+            elapsed = (float) v.getAnimatedValue();
             board.invalidate();
         });
         motion.start();
@@ -255,16 +302,42 @@ final class Triples {
             motion.removeAllUpdateListeners();
             motion = null;
         }
-        phase = 1;
+        elapsed = -1;
         if (board != null) board.invalidate();
     }
 
-    private final class Board extends ViewGroup {
+    private final class Progress extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path shape = new Path();
+
+        Progress() {
+            super(a);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float step = getWidth()/(float) GOAL;
+            float mid = getHeight()/2f, r = Math.min(mid*.73f, step*.34f);
+            for (int i = 0; i < GOAL; i++) {
+                float x = (i+.5f)*step;
+                p.setColor(i < collected ? 0xff4b683b : 0xffc7cfad);
+                c.drawCircle(x, mid, r, p);
+                if (i < collected) {
+                    p.setColor(0xffc9e39c);
+                    c.drawCircle(x-r*.28f, mid-r*.29f, r*.28f, p);
+                } else {
+                    p.setColor(0xfff6f5e4);
+                    c.drawCircle(x, mid, r*.70f, p);
+                }
+            }
+        }
+    }
+
+    private final class Board extends ViewGroup {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final LinearGradient tray = new LinearGradient(0,0,180,360,
+                0xffa4b489,0xff65805d,Shader.TileMode.CLAMP);
         private final RectF rect = new RectF();
         private int size, left;
-        private static final int PAPER = 0xfffcfaed;
         private static final int MOSS = 0xff365e40;
 
         Board() {
@@ -310,103 +383,256 @@ final class Triples {
             c.translate(left, 0);
             c.scale(unit, unit);
             c.clipRect(0, 0, N*60, N*60);
-            solid(0xffdce4cb);
-            c.drawRoundRect(0, 0, 360, 360, 17, 17, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(tray);
+            p.setColor(0xffffffff);
+            c.drawRoundRect(0,0,360,360,17,17,p);
+            p.setShader(null);
             for (int i = 0; i < SIZE; i++) {
                 float x = 30 + 60*(i%N), y = 30 + 60*(i/N);
-                rect.set(x-27,y-27,x+27,y+27);
-                solid(selected == i ? 0xffd4e9bb : isHint(i) ? 0xffffe2a5 : PAPER);
-                c.drawRoundRect(rect, 13, 13, p);
-                if (selected == i || isHint(i) || getChildAt(i).isFocused()) {
-                    outline(selected == i ? MOSS : isHint(i) ? 0xff9a5c1f : 0xff355874, 3.5f);
-                    c.drawRoundRect(rect, 13, 13, p);
+                stamp(c, Art.TILE, x,y,1);
+                boolean chosen = i == selected, clue = isHint(i);
+                if (chosen || clue || getChildAt(i).isFocused()) {
+                    rect.set(x-26,y-27,x+26,y+25);
+                    p.setColor(chosen ? 0xffcde7a4 : clue ? 0xffffe095 : 0xffddecfd);
+                    c.drawRoundRect(rect, 12,12,p);
+                    p.setStyle(Paint.Style.STROKE);
+                    p.setStrokeWidth(3.2f);
+                    p.setColor(chosen ? MOSS : clue ? 0xffa55912 : 0xff355874);
+                    c.drawRoundRect(rect,12,12,p);
+                    p.setStyle(Paint.Style.FILL);
                 }
             }
-            boolean fading = phase < .38f;
-            float fall = Math.max(0, (phase-.38f)/.62f);
-            for (int i = 0; i < SIZE; i++) {
-                float x = 30 + 60*(i%N), y = 30 + 60*(i/N);
-                float zoom = 1;
-                if (fading) {
-                    if (removed[i]) zoom = 1 - phase/.38f;
-                } else if (source[i] < 0) {
-                    zoom = fall;
-                    y -= 18*(1-fall);
-                } else {
-                    y -= 60*(i/N-source[i]/N)*(1-fall);
+            if (elapsed < 0 || elapsed >= SWAP_MS + MATCH_MS + (waveCount - 1)*EXTRA_MS) {
+                pieces(c, cells);
+            } else if (elapsed < SWAP_MS) {
+                float t = ease(elapsed/SWAP_MS);
+                for (int i = 0; i < SIZE; i++) {
+                    int start = i == from ? to : i == to ? from : i;
+                    float x = 30+60*(start%N + t*(i%N-start%N));
+                    float y = 30+60*(start/N + t*(i/N-start/N));
+                    stamp(c,waves[0].pieces[i],x,y,1);
                 }
-                c.save();
-                c.translate(x,y);
-                c.scale(zoom,zoom);
-                drawPiece(c, fading ? before[i] : cells[i]);
-                c.restore();
+            } else {
+                float ms = elapsed - SWAP_MS;
+                int wave = ms < MATCH_MS ? 0 : 1 + (int)((ms-MATCH_MS)/EXTRA_MS);
+                float t = wave == 0 ? ms/MATCH_MS : (ms-MATCH_MS-(wave-1)*EXTRA_MS)/EXTRA_MS;
+                cascade(c,wave,t);
             }
             c.restore();
         }
 
-        private void solid(int color) {
+        private float ease(float t) { return t*t*(3-2*t); }
+
+        private void pieces(Canvas c, int[] values) {
+            for (int i = 0; i < SIZE; i++) stamp(c,values[i],30+60*(i%N),30+60*(i/N),1);
+        }
+
+        private void cascade(Canvas c, int step, float phase) {
+            Wave wave = waves[step];
+            int[] next = step + 1 == waveCount ? cells : waves[step+1].pieces;
+            float t = ease(Math.max(0, (phase-.38f)/.62f));
+            for (int i = 0; i < SIZE; i++) {
+                float x = 30+60*(i%N), y = 30+60*(i/N);
+                if (phase < .38f) {
+                    float scale = wave.gone[i] ? 1 - ease(phase/.38f) : 1;
+                    stamp(c, wave.pieces[i], x, y, scale);
+                } else if (wave.source[i] < 0) {
+                    stamp(c, next[i], x, y-18*(1-t), t);
+                } else {
+                    stamp(c, next[i], x, y-60*(i/N-wave.source[i]/N)*(1-t), 1);
+                }
+            }
+        }
+
+        private void stamp(Canvas c, int kind, float x, float y, float scale) {
+            float half = 30*scale;
+            rect.set(x-half, y-half, x+half, y+half);
+            c.drawBitmap(Art.images[kind], null, rect, p);
+        }
+    }
+
+    /** Rasterize the six reusable sprites once. Frames only position cached bitmaps. */
+    private static final class Art {
+        static final int TILE = 5;
+        private static final int PX = 192;
+        static final Bitmap[] images = new Art().make();
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        private final Path path = new Path();
+        private Canvas c;
+
+        private Bitmap[] make() {
+            Bitmap[] result = new Bitmap[TILE+1];
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            for (int kind = 0; kind <= TILE; kind++) {
+                result[kind] = Bitmap.createBitmap(PX,PX,Bitmap.Config.ARGB_8888);
+                c = new Canvas(result[kind]);
+                c.translate(PX*.5f,PX*.5f);
+                c.scale(PX/60f,PX/60f);
+                if (kind != TILE) {
+                    fill(0x13433216);
+                    c.drawOval(-20,12,20,22,p);
+                    fill(0x26433216);
+                    c.drawOval(-16,14,16,21,p);
+                }
+                switch (kind) {
+                    case 0 -> crown();
+                    case 1 -> flower();
+                    case 2 -> water();
+                    case 3 -> bubbles();
+                    case 4 -> leaf();
+                    case TILE -> tile();
+                }
+            }
+            return result;
+        }
+
+        private void fill(int color) {
+            p.setShader(null);
             p.setStyle(Paint.Style.FILL);
             p.setColor(color);
         }
 
-        private void outline(int color, float width) {
+        private void line(int color, float width) {
+            fill(color);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(width);
-            p.setColor(color);
         }
 
-        private void painted(Canvas c, int color, int edge) {
-            solid(color); c.drawPath(shape,p);
-            outline(edge,1.9f); c.drawPath(shape,p);
+        private void gradient(float y1, float y2, int top, int middle, int base) {
+            fill(0xffffffff);
+            p.setShader(new LinearGradient(-6,y1,6,y2,
+                    new int[]{top,middle,base},null,Shader.TileMode.CLAMP));
         }
 
-        private void drawPiece(Canvas c, int kind) {
-            shape.rewind();
-            switch (kind) {
-                case 0 -> {
-                    shape.moveTo(-15,13); shape.lineTo(-19,-11); shape.lineTo(-8,-3);
-                    shape.lineTo(0,-17); shape.lineTo(8,-3); shape.lineTo(19,-11);
-                    shape.lineTo(15,13); shape.close();
-                    painted(c,0xfff0b547,0xff966420);
-                    for (int i=-1; i<=1; i++) {
-                        solid(0xffad6b19); c.drawCircle(i*19, i==0 ? -17 : -11, 3, p);
-                    }
-                    outline(0xffffeb99,3); c.drawLine(-11,8,11,8,p);
-                    solid(0xffb05f24); c.drawCircle(0,0,3,p);
-                }
-                case 1 -> {
-                    for (int i=0; i<6; i++) {
-                        solid(0xffde7778); c.drawOval(-7,-20,7,0,p);
-                        outline(0xffa64654,1.5f); c.drawOval(-7,-20,7,0,p);
-                        c.rotate(60);
-                    }
-                    solid(0xffffd383); c.drawCircle(0,0,8,p);
-                    outline(0xffa64654,1.8f); c.drawCircle(0,0,8,p);
-                }
-                case 2 -> {
-                    shape.moveTo(0,-21); shape.cubicTo(-40,31,40,31,0,-21); shape.close();
-                    painted(c,0xff5b9fc3,0xff336587);
-                    outline(0xffc7ecfa,3);
-                    c.drawArc(-10,-5,10,13,105,66,false,p);
-                }
-                case 3 -> {
-                    solid(0xffe2daf4); c.drawCircle(-3,3,16,p);
-                    outline(0xff785698,3); c.drawCircle(-3,3,16,p);
-                    outline(0xffffffff,4); c.drawArc(-14,-8,8,14,195,66,false,p);
-                    solid(0xffad90c7); c.drawCircle(13,-14,6,p);
-                    outline(0xff785698,1.7f); c.drawCircle(13,-14,6,p);
-                    solid(0xffffffff); c.drawCircle(11,-16,1.9f,p);
-                }
-                case 4 -> {
-                    shape.moveTo(-13,13); shape.quadTo(-26,-13,17,-18);
-                    shape.quadTo(13,24,-13,13); shape.close();
-                    painted(c,0xff87b467,0xff3d733f);
-                    outline(0xff365d3e,2.4f);
-                    c.drawLine(-18,18,8,-9,p);
-                    c.drawLine(-6,5,-7,-4,p);
-                    c.drawLine(1,-2,7,-1,p);
-                }
+        private void glow(float x, float y, float radius, int light, int mid, int dark) {
+            fill(0xffffffff);
+            p.setShader(new RadialGradient(x,y,radius,new int[]{light,mid,dark},
+                    new float[]{0,.58f,1}, Shader.TileMode.CLAMP));
+        }
+
+        private void stud(float x, float y, float r, int edge, int light, int mid) {
+            fill(edge);
+            c.drawCircle(x,y,r,p);
+            glow(x-r*.32f,y-r*.38f,r*1.6f,light,mid,edge);
+            c.drawCircle(x,y,r*.84f,p);
+            fill(0xdfffffef);
+            c.drawCircle(x-r*.27f,y-r*.32f,r*.22f,p);
+        }
+
+        private void tile() {
+            fill(0x483a4c26);
+            c.drawRoundRect(-28,-26,28,30,14,14,p);
+            fill(0xffc7ba90);
+            c.drawRoundRect(-28,-28,28,28,14,14,p);
+            gradient(-26,26,0xfffffef5,0xfffff9e6,0xffeee2c3);
+            c.drawRoundRect(-28,-28,28,26,14,14,p);
+            line(0xeafffff5,1.3f);
+            c.drawRoundRect(-27,-27,27,25,13,13,p);
+            line(0x5cad9253,1);
+            c.drawArc(-25,-24,-4,-3,183,80,false,p);
+        }
+
+        private void crown() {
+            path.rewind();
+            path.moveTo(-19,-11);
+            path.quadTo(-6,4,0,-18);
+            path.quadTo(6,4,19,-11);
+            path.lineTo(15,13);
+            path.quadTo(0,17,-15,13);
+            path.close();
+            gradient(-16,14,0xffffed8c,0xffffbc30,0xffd77b0e);
+            c.drawPath(path,p);
+            line(0xff965310,1.8f); c.drawPath(path,p);
+            line(0xffffef9c,2);
+            c.drawLine(-16,-5,-14,5,p);
+            c.drawLine(-4,-5,-.5f,-12,p);
+            line(0xffa65e11,7); c.drawLine(-13,12,13,12,p);
+            line(0xffffc442,4.5f); c.drawLine(-13,11.5f,13,11.5f,p);
+            line(0xfffff2ad,1.4f); c.drawLine(-13,10.5f,10,10.5f,p);
+            for (int i = -1; i <= 1; i++) {
+                stud(i*19,i==0 ? -18 : -11,3.8f,0xff95510e,0xfffff2af,0xffffb72f);
             }
+            stud(0,1.5f,5.2f,0xff9a391e,0xffffcac0,0xffe1463f);
+            stud(-10,3.5f,2.1f,0xffad6917,0xffffffff,0xffffedb1);
+            stud(10,3.5f,2.1f,0xffad6917,0xffffffff,0xffffedb1);
+        }
+
+        private void flower() {
+            c.save();
+            c.rotate(15);
+            for (int j=0; j<6; j++) {
+                glow(-3,-17,18,0xffffc0ad,0xffed6872,0xffb33555);
+                c.drawOval(-8,-21.5f,8,1,p);
+                line(0xff9e3851,1.4f); c.drawOval(-8,-21.5f,8,1,p);
+                line(0xdffff2d8,1.7f); c.drawArc(-5.4f,-18.7f,5.4f,-5,197,54,false,p);
+                line(0x80a93438,1.1f); c.drawLine(1,-11,0,-5,p);
+                c.rotate(60);
+            }
+            c.restore();
+            stud(0,0,8.6f,0xffa1442c,0xffffed96,0xffffbe46);
+            fill(0xffcd6b1b);
+            c.drawCircle(2,2,1.2f,p);
+            c.drawCircle(3,-2,1,p);
+            c.drawCircle(-2,3,1,p);
+        }
+
+        private void water() {
+            path.rewind();
+            path.moveTo(0,-22);
+            path.cubicTo(-4,-15,-16,-7,-16,3);
+            path.cubicTo(-16,24,16,24,16,3);
+            path.cubicTo(16,-7,4,-15,0,-22);
+            path.close();
+            glow(-6,-8,29,0xffbef8ff,0xff45b7e5,0xff1555a0);
+            c.drawPath(path,p);
+            line(0xff1a5d89,1.8f); c.drawPath(path,p);
+            line(0xcc7ff5ff,2);
+            c.drawArc(-12,-7,12,15,20,96,false,p);
+            path.rewind();
+            path.moveTo(-10,2); path.quadTo(-10,-2,-4,-9);
+            line(0xeaffffff,3.3f); c.drawPath(path,p);
+            fill(0xffffffff); c.drawCircle(-9,7,1.7f,p);
+        }
+
+        private void bubbles() {
+            glow(-10,-6,26,0xfffef2ff,0xffc9a7ec,0xff7754bc);
+            c.drawCircle(-3,2,17,p);
+            line(0xff7350a1,1.7f); c.drawCircle(-3,2,17,p);
+            line(0xffbaefff,2.2f); c.drawArc(-17,-12,11,16,15,80,false,p);
+            line(0xffffd6f1,2.1f); c.drawArc(-17,-12,11,16,100,58,false,p);
+            line(0xfffffeff,3.2f); c.drawArc(-15,-10,9,14,190,57,false,p);
+            fill(0xfffffeff); c.drawCircle(-3,-10,1.8f,p);
+            stud(13,-14,7.2f,0xff75509d,0xfffffcff,0xffc9b0ee);
+            stud(16,12,3.9f,0xff75509d,0xfffffcff,0xffc3a5ec);
+        }
+
+        private void leaf() {
+            path.rewind();
+            path.moveTo(-13,13);
+            path.cubicTo(-23,-12,-2,-14,18,-20);
+            path.cubicTo(18,0,12,20,-13,13);
+            path.close();
+            gradient(-16,13,0xffbfdf71,0xff7cba4b,0xff337539);
+            c.drawPath(path,p);
+            line(0xff34632e,1.8f); c.drawPath(path,p);
+            path.rewind();
+            path.moveTo(-12,12);
+            path.quadTo(4,-1,16,-17);
+            path.cubicTo(16,1,11,17,-12,12);
+            fill(0x4a175e2c); c.drawPath(path,p);
+            path.rewind();
+            path.moveTo(-19,18); path.quadTo(2,2,12,-12);
+            line(0xff365e29,3.6f); c.drawPath(path,p);
+            line(0xffe4f78a,1.6f); c.drawPath(path,p);
+            c.drawLine(-6,6,-6,-4,p);
+            c.drawLine(-6,6,5,6,p);
+            c.drawLine(2,-2,2,-9,p);
+            c.drawLine(2,-2,10,-3,p);
+            line(0xffedffae,2.1f);
+            path.rewind(); path.moveTo(-12,1); path.quadTo(-11,-5,-5,-8);
+            c.drawPath(path,p);
         }
     }
 }
