@@ -56,9 +56,33 @@ final class Digits {
         start();
     }
 
+    private int drawTarget() {
+        // Keep the remaining order across both navigation and app restarts.
+        String remaining = a.read("digitsBag");
+        ArrayList<Integer> bag = new ArrayList<>(9);
+        if (target != 0 && remaining != null && remaining.length() < 9) {
+            for (int i = 0; i < remaining.length(); i++) {
+                int digit = remaining.charAt(i) - '0';
+                if (digit < 1 || digit > 9 || digit == target || bag.contains(digit)) {
+                    bag.clear();
+                    break;
+                }
+                bag.add(digit);
+            }
+        }
+        if (bag.isEmpty()) {
+            for (int i = 1; i <= 9; i++) bag.add(i);
+            Collections.shuffle(bag, random);
+            if (bag.get(0) == target) Collections.swap(bag, 0, 1 + random.nextInt(8));
+        }
+        StringBuilder rest = new StringBuilder(8);
+        for (int i = 1; i < bag.size(); i++) rest.append(bag.get(i));
+        a.save("digitsBag", rest.toString());
+        return bag.get(0);
+    }
+
     private void start() {
-        int value = 1 + random.nextInt(target == 0 ? 9 : 8);
-        target = target != 0 && value >= target ? value + 1 : value;
+        target = drawTarget();
         found = hinted = false;
         if (available.isEmpty()) {
             for (int i = 0; i < SIZE; i++) available.add(i);
