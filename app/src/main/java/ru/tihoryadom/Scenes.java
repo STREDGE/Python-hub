@@ -56,6 +56,7 @@ final class Scenes {
     private Picture picture;
     private TextView message;
     private final Button[] tools = new Button[3];
+    private Button replant;
     private int kind, picked, selected, garden, action, last;
     private float phase = 1;
     private ValueAnimator motion;
@@ -113,6 +114,15 @@ final class Scenes {
                     final int choice = i;
                     tools[i] = a.soft(CARE[i], () -> tend(choice));
                 }
+                replant = a.soft("Посадить новые цветы", () -> {
+                    garden = 0;
+                    selected = 0;
+                    action = -1;
+                    a.save(GARDEN_KEY, "0");
+                    refreshGarden();
+                    picture.invalidate();
+                    answer("Новый сад. Выбери первый цветок.");
+                });
                 while (selected < 2 && care(selected) == 7) selected++;
                 refreshGarden();
                 message.setText(plantStatus());
@@ -204,6 +214,7 @@ final class Scenes {
     }
 
     private void refreshGarden() {
+        replant.setVisibility(garden == 511 ? View.VISIBLE : View.GONE);
         for (int j = 0; j < 3; j++) {
             boolean done = (care(selected) & (1 << j)) != 0;
             tools[j].setText(done ? CARE[j] + "  ✓" : CARE[j]);

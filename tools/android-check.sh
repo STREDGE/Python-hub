@@ -1,11 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+export ANDROID_USER_HOME="$HOME/.android"
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+export ANDROID_EMULATOR_HOME="$HOME/.android"
+mkdir -p "$ANDROID_AVD_HOME"
 image="system-images;android-30;default;x86_64"
 sdkmanager --install 'emulator' "$image" >/dev/null
-echo no | avdmanager create avd -n tiho -k "$image" --device pixel_4
-sudo chmod 666 /dev/kvm
-emulator -avd tiho -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect -camera-back none -camera-front none > "$RUNNER_TEMP/boot.log" 2>&1 &
+echo no | avdmanager create avd -n tiho -k "$image" --device pixel_4 -p "$ANDROID_AVD_HOME/tiho.avd"
+if [[ ! -e "$ANDROID_AVD_HOME/tiho.ini" ]]; then
+    test -f "$ANDROID_AVD_HOME/tiho.avd/config.ini"
+    printf 'avd.ini.encoding=UTF-8\npath=%s/tiho.avd\ntarget=android-30\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/tiho.ini"
+fi
+cat "$ANDROID_AVD_HOME/tiho.ini"
+emulator -list-avds
+sudo setfacl -m "u:$(id -un):rw" /dev/kvm || sudo chown "$(id -un)" /dev/kvm
+emulator -avd tiho -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -camera-back none -camera-front none > "$RUNNER_TEMP/boot.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" || true' EXIT
 for t in {1..120}; do
@@ -22,6 +32,17 @@ if ! grep -q 'result=TIHO_OK' "$RUNNER_TEMP/result.txt"; then
     adb logcat -d -b crash | tail -100
     exit 1
 fi
-for name in home dog garden; do
+python3 -m pip install -q pillow==11.3.0
+for name in home dog garden game; do
     adb pull "/sdcard/Android/data/ru.tihoryadom/files/$name.png" dist/
+    # Only the four clean, pre-data screenshots from Smoke.
+    python3 - "$name" <<'PY'
+import sys, base64, io
+from PIL import Image
+img = Image.open("dist/" + sys.argv[1] + ".png").convert('RGB')
+img.thumbnail((340,720))
+out = io.BytesIO()
+img.save(out, format="JPEG", quality=76)
+print("PREVIEW_" + sys.argv[1] + "=" + base64.b64encode(out.getvalue()).decode())
+PY
 done

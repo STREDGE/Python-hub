@@ -234,7 +234,7 @@ final class Journal {
         List<JSONObject> list = window();
         calendar(list);
         if (!focus.equals(LocalDate.now())) a.soft("Сегодня", () -> { focus = LocalDate.now(); open(); });
-        if (period == 2) { a.text("Выберите месяц, чтобы открыть его календарь."); return; }
+        if (period == 2) { a.text("Выбери месяц, чтобы открыть его календарь."); return; }
         a.heading(dayLabel(focus));
         int count = 0;
         for (int i = list.size()-1; i >= 0; i--) {
@@ -287,7 +287,7 @@ final class Journal {
                 String s = fields[i].getText().toString().trim();
                 if (!s.isEmpty()) { set(e, KEYS[i], s); filled = true; }
             }
-            if (!filled) { fields[0].setError("Добавьте оценку или несколько слов"); fields[0].requestFocus(); return; }
+            if (!filled) { fields[0].setError("Добавь оценку или несколько слов"); fields[0].requestFocus(); return; }
             focus = day[0];
             if (period == 2) period = 1;
             if (old == null) { a.record(e); open(); } else replace(old, e, this::open);
@@ -346,8 +346,49 @@ final class Journal {
         }
         int n = pairs.size();
         a.text("Всего записей и практик · " + all.size() + "\nС двумя оценками · " + n);
+        int[] totals = new int[4], counts = new int[4];
+        int peak = 0, total = 0, rated = 0;
+        String[] parts = {"Ночь", "Утро", "День", "Вечер"};
+        var causes = new java.util.LinkedHashMap<String,Integer>();
+        var exercises = new java.util.LinkedHashMap<String,int[]>();
+        for (JSONObject e : all) {
+            int before = e.optInt("before",-1), after = e.optInt("after",-1);
+            int slot = Instant.ofEpochMilli(e.optLong("time"))
+                .atZone(ZoneId.systemDefault()).getHour()/6;
+            for (int value : new int[]{before,after}) {
+                if (value < 0 || value > 10) continue;
+                peak = Math.max(peak,value);
+                total += value;
+                rated++;
+                totals[slot] += value;
+                counts[slot]++;
+            }
+            String cause = e.optString("cause").trim().replaceAll("\\s+"," ").toLowerCase(RU);
+            if (!cause.isEmpty()) causes.merge(cause,1,Integer::sum);
+            if ("exercise".equals(e.optString("type")) && before >= 0 && after >= 0) {
+                int[] results = exercises.computeIfAbsent(e.optString("name"), k -> new int[2]);
+                results[0]++;
+                if (after < before) results[1]++;
+            }
+        }
+        if (rated > 0) {
+            a.heading("Все оценки за период");
+            a.card(String.format(RU, "Средняя %.1f · максимум %d из 10", (double)total/rated,peak));
+            for (int i=0; i<4; i++) if (counts[i] > 0)
+                a.text(String.format(RU,"%s · %.1f в среднем · оценок %d",
+                    parts[i],(double)totals[i]/counts[i],counts[i]));
+        }
+        StringBuilder repeats = new StringBuilder();
+        causes.forEach((s,count) -> {
+            if (count > 1) repeats.append("В записях · ").append(s).append(" × ").append(count).append('\n');
+        });
+        exercises.forEach((s,v) -> {
+            repeats.append(s).append(" · оценка ниже после практики в ")
+                .append(v[1]).append(" из ").append(v[0]).append(" случаев\n");
+        });
+        if (repeats.length() > 0) a.card(repeats + "Эти совпадения не объясняют причину изменений.");
         if (n == 0) {
-            a.card("Здесь появится сравнение, когда вы укажете тревогу до и после в одной записи.");
+            a.card("Здесь появится сравнение, когда ты укажешь тревогу до и после в одной записи.");
             return;
         }
         a.heading("Средняя тревога");
@@ -400,14 +441,14 @@ final class Journal {
 
     private boolean required(EditText field) {
         if (!field.getText().toString().trim().isEmpty()) return true;
-        field.setError("Напишите несколько слов");
+        field.setError("Напиши несколько слов");
         field.requestFocus();
         return false;
     }
 
     void words() {
         a.page("Мои слова поддержки", a::home);
-        a.text("Как бы вы поддержали близкого человека, если бы ему сейчас было так же?");
+        a.text("Какие слова поддержки хочется услышать сейчас?");
         EditText field = a.input("Слова для себя");
         a.button("Добавить фразу", () -> {
             if (!required(field)) return;
@@ -484,7 +525,7 @@ final class Journal {
         a.heading("Из дневника");
         List<JSONObject> diary = items("diary","exercise");
         diary.removeIf(e -> !e.optBoolean("meeting"));
-        if (diary.isEmpty()) a.text("У нужной записи в дневнике нажмите «На следующую встречу».");
+        if (diary.isEmpty()) a.text("У нужной записи в дневнике нажми «На следующую встречу».");
         for (int i = diary.size()-1; i>=0; i--) detail(diary.get(i), this::therapy, true);
         a.soft("Открыть дневник", this::open);
     }

@@ -64,13 +64,29 @@ abstract class QuietActivity extends Activity {
             }));
         } catch(Exception ignored) {initialized=true;audioLabel();}
     }
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        if(stage.getChildCount()>1){
+            View shell=stage.getChildAt(1);
+            ViewGroup.LayoutParams lp=shell.getLayoutParams();
+            lp.width=Math.min(getResources().getDisplayMetrics().widthPixels,dp(620));
+            shell.setLayoutParams(lp);
+        }
+    }
     void say(String words) {
         if(speaker==null)return;
         if(words==null||words.isEmpty()||!voice){speaker.stop();return;}
-        if(ready) speaker.speak(words,TextToSpeech.QUEUE_FLUSH,null,"guide");
+        if(ready){
+            boolean count=words.endsWith(", раз");
+            speaker.setSpeechRate(count?1.12f:.93f);
+            speaker.speak(words,TextToSpeech.QUEUE_FLUSH,null,"guide");
+        }
     }
     private void audioLabel(){
-        if(audio!=null)audio.setText(!voice?"Без звука":initialized&&!ready?"Текст":"Голос");
+        if(audio!=null){
+            audio.setText(!voice?"Без звука":initialized&&!ready?"Текст":"Голос");
+            audio.setContentDescription(!voice?"Включить голос":initialized&&!ready?"Как настроить русский голос":"Выключить голос");
+        }
     }
     private void toggleAudio(){
         if(initialized&&!ready){
@@ -119,7 +135,7 @@ abstract class QuietActivity extends Activity {
             nav.addView(mark,new LinearLayout.LayoutParams(0,-2,1.3f));
         }
         audio=chip("",this::toggleAudio,INK);audioLabel();
-        audio.setContentDescription("Голосовые подсказки");
+
         nav.addView(audio,new LinearLayout.LayoutParams(0,-2,.94f));
         nav.addView(chip("Срочная помощь",this::help,0xff76422c),new LinearLayout.LayoutParams(0,-2,1.6f));
         shell.addView(nav,-1,-2);
@@ -204,6 +220,7 @@ abstract class QuietActivity extends Activity {
         try{return data.isEmpty()?new JSONArray():new JSONArray(data);}catch(JSONException e){failed();return new JSONArray();}
     }
     void replaceEntries(JSONArray all){save("entries",all.toString());}
+    boolean storageAvailable(){return !corrupt;}
     void record(JSONObject obj){
         try {
             if(!obj.has("time"))obj.put("time",System.currentTimeMillis());

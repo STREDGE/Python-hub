@@ -54,6 +54,19 @@ public final class Smoke extends Instrumentation {
                 if (id.equals("dog") || id.equals("garden")) capture(id);
             }
             screen("menu", a::choose);
+            screen("game menu", () -> a.before(11));
+            screen("game", () -> click("Начать без оценки"));
+            capture("game");
+            screen("game moves", () -> {
+                for (int i=0; i<10; i++) {
+                    Triples t=new Triples(a);
+                    t.open();
+                    int[] move = t.firstMove();
+                    check(move!=null && move.length>=2, "Unplayable starting board");
+                    t.tap(move[0]); t.tap(move[1]);
+                    check(t.groups()>=1, "Move did not clear a line");
+                }
+            });
             screen("rating", () -> {
                 a.page("Проверка", a::home);
                 int[] value = {-1};
@@ -98,6 +111,18 @@ public final class Smoke extends Instrumentation {
             screen("words", journal::words);
             screen("joy list", journal::joy);
             screen("therapy", journal::therapy);
+            screen("start flow", () -> a.before(0));
+            screen("before", () -> { click("7"); click("Начать"); });
+            screen("breathe", () -> click("Без задержки · 48 с"));
+            screen("after", () -> click("Завершить"));
+            screen("worse", () -> { click("8"); click("Хуже"); });
+            screen("save", () -> {
+                click("Сохранить в дневник");
+                JSONObject record=a.entries().getJSONObject(1);
+                check(record.getInt("before")==7 && record.getInt("after")==8, "Wrong before/after");
+                check(find(a.box,"Связаться с кем-то")!=null,"Missing support path");
+                click("Попробовать другую практику");
+            });
             screen("return home", a::home);
             ui(a::finish);
             report.putString("result", "TIHO_OK");

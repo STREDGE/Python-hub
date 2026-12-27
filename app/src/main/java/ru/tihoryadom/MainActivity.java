@@ -27,14 +27,14 @@ public final class MainActivity extends QuietActivity {
         "Можно начать с одного тёплого жеста по отношению к себе.",
         "Мне не нужно заслуживать отдых."
     };
-    static final String[] IDS={"breath","ground","senses","body","move","flowers","find","dog","garden","validate","joy"};
+    static final String[] IDS={"breath","ground","senses","body","move","flowers","find","dog","garden","validate","joy","match3"};
     static final String[] NAMES={"Подыши со мной","Заземление 5–4–3–2–1","Почувствовать опору",
         "Отпустить напряжение","Немного движения","Цветы под звёздами","Найди меня","Щенок рядом",
-        "Сад спокойствия","Признать свои чувства","Маленькие шаги"};
+        "Сад спокойствия","Признать свои чувства","Маленькие шаги","Три в ряд"};
     static final String[] DETAILS={"Ровный счёт и раскрывающийся цветок","От пяти вещей вокруг до одного вкуса",
         "Тепло, свежесть, звуки и прикосновения","Мягкое расслабление мышц","Пять движений с показом",
         "Найти цветы на картине","Рассмотреть уютную комнату","Погладить, покормить или поиграть",
-        "Полить цветы и увидеть бутоны","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут"};
+        "Полить цветы и увидеть бутоны","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут","Три группы фигурок без спешки"};
     private final Random random=new Random();
     private int current, initial=-1;
     private String previous="";
@@ -120,11 +120,16 @@ public final class MainActivity extends QuietActivity {
         keep.setBackgroundColor(Color.TRANSPARENT);keep.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         keep.setPadding(0,0,0,0);keep.setText(saved.contains(line)?"♥  В моих словах":"♡  Сохранить фразу");
         keep.setOnClickListener(v->{
-            if(!saved.contains(line)){record(entry("word",line));saved.add(line);keep.setText("♥  В моих словах");}
+            if(!saved.contains(line)){record(entry("word",line));if(!storageAvailable())return;saved.add(line);keep.setText("♥  В моих словах");}
             else new Journal(this).words();
         });
         wrap.addView(keep,-1,-2);
-        quote.setOnLongClickListener(v->{wrap.setVisibility(View.GONE);return true;});
+        Button hide=new Button(this);
+        hide.setText("Скрыть");hide.setTextSize(14);hide.setAllCaps(false);hide.setTextColor(MOSS);
+        hide.setBackgroundColor(Color.TRANSPARENT);hide.setOnClickListener(v->wrap.setVisibility(View.GONE));
+        wrap.removeView(keep);
+        LinearLayout actions=new LinearLayout(this);
+        actions.addView(keep,new LinearLayout.LayoutParams(0,-2,1));actions.addView(hide);wrap.addView(actions);
     }
 
     void choose(){
@@ -135,8 +140,7 @@ public final class MainActivity extends QuietActivity {
             heading("Раньше становилось легче");
             button(NAMES[best],()->before(best));
         }
-        for(int i=0;i<IDS.length;i++){
-            int n=i;
+        for(int n:new int[]{0,1,2,3,4,5,6,7,8,11,9,10}){
             if(n==0)heading("Дыхание и тело");
             if(n==5)heading("Переключить внимание");
             if(n==9)heading("Время для себя");
@@ -171,7 +175,8 @@ public final class MainActivity extends QuietActivity {
     }
     void start(int n){
         current=n;
-        if(n==1||n==9)new Reflect(this).open(IDS[n]);
+        if(n==11)new Triples(this).open();
+        else if(n==1||n==9)new Reflect(this).open(IDS[n]);
         else if(n>=5&&n<=8)new Scenes(this).open(IDS[n]);
         else new Practice(this).open(IDS[n]);
 
@@ -215,7 +220,7 @@ public final class MainActivity extends QuietActivity {
                 data.put("before",initial).put("after",after).put("name",NAMES[current])
                     .put("change",change).put("meeting",mark.isChecked());
             }catch(JSONException e){throw new IllegalStateException(e);}
-            record(data);mark.setEnabled(false);note.setEnabled(false);
+            record(data);if(!storageAvailable())return;mark.setEnabled(false);note.setEnabled(false);
             save.setEnabled(false);save.setText("Запись добавлена");
         });
         reminder();

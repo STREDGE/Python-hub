@@ -317,7 +317,7 @@ final class Practice {
                 }
                 status.setText(label);
             }
-            if (first && !breathing) a.say(p.guide);
+            if (first && !breathing) a.say(id.equals("joy") ? "Эти минуты для тебя. Можно просто заметить, как тебе сейчас." : p.guide);
             image.invalidate();
             if (!manual) a.later(Math.max(1L, (second + 1L) * 1000L - elapsed()), () -> tick(token, false));
         }
@@ -332,6 +332,7 @@ final class Practice {
             pause.setText("Продолжить");
             next.setEnabled(false);
             status.setText("Пауза");
+            if (breathing) { heading.setText("Пауза"); caption.setText("Дыши как удобно, без задержки."); }
             if (relaxing) caption.setText("Расслабь мышцы. Пока идёт пауза, не удерживай напряжение.");
         }
 
@@ -341,6 +342,7 @@ final class Practice {
                 pause.setText("Приостановить");
                 next.setEnabled(true);
                 image.setKeepScreenOn(!manual);
+                if (breathing) { if (current().pose == 1) index++; beginStep(); return; }
                 if (relaxing && index % 2 == 0) {
                     index++;
                     beginStep();
