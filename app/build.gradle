@@ -11,7 +11,7 @@ android {
         targetSdk 35
         versionCode 1
         versionName '0.1.0'
-        testInstrumentationRunner 'android.test.InstrumentationTestRunner'
+        testInstrumentationRunner 'ru.tihoryadom.Smoke'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

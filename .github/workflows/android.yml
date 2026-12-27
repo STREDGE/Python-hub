@@ -1,0 +1,59 @@
+name: Android
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'settings.gradle', '.github/workflows/android.yml', 'tools/android-check.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Assemble APK and test package with JDK 17
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          curl -fsSL --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          curl -fsSL --retry 3 https://services.gradle.org/distributions/gradle-8.9-bin.zip.sha256 -o "$RUNNER_TEMP/sha"
+          echo "$(cat "$RUNNER_TEMP/sha")  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Tiho-Ryadom.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Tiho-Ryadom.apk
+          (cd dist && sha256sum Tiho-Ryadom.apk > SHA256SUMS)
+      - name: Test on a clean Android emulator
+        run: bash tools/android-check.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Android-preview
+          path: dist/
+          if-no-files-found: error
+  preview:
+    needs: verify
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: Android-preview
+          path: dist
+      - name: Save tested APK and sample screens
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          gh release create "preview-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" *.apk *.png SHA256SUMS \
+            -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Тихо рядом · Android · $GITHUB_RUN_NUMBER" \
+            --notes "Пробная сборка для Android 8+. Данные остаются на устройстве. Подпись тестовая и меняется при пересборке. Удаление приложения удаляет записи. Для проверки используйте вымышленные данные. Исходный код: $GITHUB_SHA"
