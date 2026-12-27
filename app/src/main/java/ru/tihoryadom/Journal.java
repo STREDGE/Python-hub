@@ -262,7 +262,7 @@ final class Journal {
                     t.setIncludeFontPadding(false);
                     t.setAutoSizeTextTypeUniformWithConfiguration(9, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
                     t.setContentDescription(dayLabel(d) + (d.equals(today) ? ", сегодня" : "")
-                        + (rating >= 0 ? ", тревога " + rating : seen ? ", открытие без оценки" : "")
+                        + (rating >= 0 ? ", оценка состояния " + rating : seen ? ", открытие без оценки" : "")
                         + (practice ? ", есть практика" : "") + (notes.contains(d) ? ", есть запись" : ""));
                     if (future) t.setAlpha(.45f);
                 }
@@ -273,11 +273,15 @@ final class Journal {
         cell(colors,"5",14,a.scoreColor(5),false,null);
         cell(colors,"10 · тяжело",13,a.scoreColor(10),false,null);
         if (period == 2) {
-            a.text("Средняя тревога за месяц по последней оценке каждой записи. Точка — нет оценок.");
+            a.text("Средний балл за месяц по последней оценке каждой записи. Точка — нет оценок.");
         } else {
-            a.text("Цвет и число под датой — последняя оценка тревоги за день. Нажми на дату, чтобы посмотреть все записи.");
-            a.text("●  Открытие без оценки\n✓  Практика, в том числе начатая\n○  Запись без оценки в день без отметки открытия");
+            a.text("Цвет и число под датой — последняя оценка состояния за день. Нажми на дату, чтобы посмотреть все записи.");
+            a.text("●  Открытие без оценки\n✓  Практика или выбранное действие\n○  Запись без оценки в день без отметки открытия");
         }
+    }
+
+    void allOutcomes() {
+        Outcomes.show(a,items("exercise"),a::home);
     }
 
     void open() {
@@ -287,13 +291,14 @@ final class Journal {
     }
 
     private void showCalendar() {
-        a.page("Дневник", a::home);
+        a.page("Дневник состояния", a::home);
         controls(this::showCalendar);
         calendar(window());
         if (!focus.equals(LocalDate.now())) a.soft("Сегодня", this::open);
         if (period == 2) a.text("Выбери месяц, чтобы открыть его календарь.");
         a.button("Добавить запись", () -> editor(null, this::showCalendar));
         a.soft(DYNAMICS, this::analytics);
+        a.soft("Что мне помогало", () -> Outcomes.show(a,items("exercise"),this::showCalendar));
     }
 
     private void day() {
@@ -327,13 +332,15 @@ final class Journal {
             dialog.show();
         });
         int[] scores = {data.optInt("before",-1), data.optInt("after",-1)};
-        a.scale("Тревога в начале", scores[0], value -> scores[0] = value);
+        a.text("Здесь есть место для любых переживаний. Это может быть грусть, злость, усталость, тревога или что-то другое.");
+        a.label("0 — спокойно, 10 — очень тяжело",15);
+        a.scale("Насколько тяжело было в начале?", scores[0], value -> scores[0] = value);
         EditText[] fields = new EditText[KEYS.length];
         for (int i=0; i<KEYS.length; i++) {
             fields[i] = a.input(LABELS[i]);
             fields[i].setText(data.optString(KEYS[i]));
         }
-        a.scale("Тревога сейчас · по желанию", scores[1], value -> scores[1] = value);
+        a.scale("Насколько тяжело сейчас?", scores[1], value -> scores[1] = value);
         CheckBox meeting = new CheckBox(a);
         meeting.setText("На следующую встречу");
         meeting.setTextColor(INK);
@@ -367,13 +374,15 @@ final class Journal {
     private static String values(JSONObject e) {
         int before = e.optInt("before",-1), after = e.optInt("after",-1);
         if (before >= 0 && after >= 0) return "До " + before + "   →   после " + after;
-        if (before >= 0) return "Тревога в начале · " + before;
-        return after < 0 ? "" : "Тревога после · " + after;
+        if (before >= 0) return "В начале · " + before;
+        return after < 0 ? "" : "После · " + after;
     }
 
     private void detail(JSONObject e, Runnable back, boolean meeting) {
         boolean diary = "diary".equals(e.optString("type"));
-        a.text(stamp(e) + (diary ? "" : "\n" + e.optString("name", "Практика")));
+        boolean everyday = e.optBoolean("everyday");
+        String prefix = everyday ? e.optString("category")+" · " : "";
+        a.text(stamp(e) + (diary ? "" : "\n" + prefix + e.optString("name", "Практика")));
         int rating = score(e);
         if (rating >= 0 && rating <= 10) {
             TextView mark = a.card(values(e));
@@ -385,7 +394,7 @@ final class Journal {
         String change = e.optString("change").trim();
         if (!change.isEmpty()) {
             if (lines.length() > 0) lines.append("\n");
-            lines.append("Состояние после практики · ").append(change);
+            lines.append("После · ").append(change);
         }
         for (int i=0; i<KEYS.length; i++) {
             String s = e.optString(KEYS[i]);
@@ -394,6 +403,9 @@ final class Journal {
             lines.append(LABELS[i]).append("\n").append(s);
         }
         if (lines.length() > 0) a.card(lines.toString());
+        if (!diary && !meeting) {
+            a.soft(change.isEmpty() ? "Отметить результат" : "Изменить результат", () -> outcome(e, back));
+        }
         if (diary && !meeting) a.soft("Изменить", () -> editor(e, back));
         boolean marked = e.optBoolean("meeting");
         a.soft(marked ? "Убрать из плана встречи" : "На следующую встречу", () -> {
@@ -406,10 +418,35 @@ final class Journal {
         if (!meeting) remove(e, back);
     }
 
+    private void outcome(JSONObject original, Runnable back) {
+        a.page("Как тебе было после?", back);
+        a.heading(original.optString("name"));
+        a.text("Можно выбрать ответ по памяти. Если трудно вспомнить, оставь без оценки.");
+        String previous = original.optString("change");
+        for (String value : new String[]{"Легче","Без изменений","Хуже","Трудно сказать",""}) {
+            String title = value.isEmpty() ? "Оставить без ответа" : value;
+            a.soft((previous.equals(value) ? "✓  " : "") + title, () -> {
+                JSONObject copy;
+                try { copy = new JSONObject(original.toString()); }
+                catch (JSONException error) { throw new IllegalStateException(error); }
+                set(copy, "change", value);
+                if (!value.isEmpty()) set(copy, "started", false);
+                replace(original, copy, back);
+                if ("Хуже".equals(value)) {
+                    new AlertDialog.Builder(a).setTitle("Если сейчас всё ещё тяжело")
+                        .setMessage("Можно обратиться к человеку, рядом с которым тебе спокойно и безопасно, и попросить немного побыть на связи.")
+                        .setPositiveButton("Найти поддержку", (dialog, id) -> a.help())
+                        .setNegativeButton("К записям", null).show();
+                }
+            });
+        }
+    }
+
     private void analytics() {
         a.page(DYNAMICS, this::showCalendar);
         controls(this::analytics);
         List<JSONObject> all = window();
+        a.soft("Что мне помогало за этот период", () -> Outcomes.show(a, all, this::analytics));
         List<JSONObject> pairs = new ArrayList<>();
         int sumBefore = 0, sumAfter = 0, lower = 0;
         for (JSONObject e : all) {
@@ -464,11 +501,11 @@ final class Journal {
         });
         if (repeats.length() > 0) a.card(repeats + "Эти совпадения не объясняют причину изменений.");
         if (n == 0) {
-            a.card("Здесь появится сравнение, когда ты укажешь тревогу до и после в одной записи.");
+            a.card("Здесь появится сравнение, когда в одной записи будут оценки до и после.");
             return;
         }
-        a.heading("Средняя тревога");
-        a.card(String.format(RU, "До %.1f   →   после %.1f\nТревога снизилась в %d из %d случаев.",
+        a.heading("Средние оценки состояния");
+        a.card(String.format(RU, "До %.1f   →   после %.1f\nОценка стала ниже в %d из %d случаев.",
             (double)sumBefore/n, (double)sumAfter/n, lower, n));
         int from = Math.max(0, n - 14);
         a.text("Последние пары оценок по времени, слева направо. Для каждой пары первая точка — до, вторая — после.");
@@ -534,12 +571,44 @@ final class Journal {
             a.record(e);
             words();
         });
+        a.soft("Выбрать тёплые слова", this::collection);
         List<JSONObject> list = items("word");
+        if (!list.isEmpty()) a.heading("Избранное");
         for (int i = list.size()-1; i>=0; i--) {
             JSONObject e = list.get(i);
             a.card(e.optString("note"));
             remove(e, this::words);
         }
+    }
+
+    private void collection() {
+        a.page("Тёплые слова", this::words);
+        a.text("Коснись фразы, чтобы сохранить её в избранное.");
+        java.util.Set<String> kept = new java.util.HashSet<>();
+        for (JSONObject e : items("word")) kept.add(e.optString("note"));
+        for (String line : MainActivity.PHRASES) {
+            TextView t = a.card("");
+            t.setTypeface(Typeface.SERIF, Typeface.ITALIC);
+            boolean saved = kept.contains(line);
+            t.setText((saved ? "♥  " : "♡  ") + line);
+            t.setContentDescription(line + (saved ? " В избранном" : " Сохранить в избранное"));
+            if (saved) continue;
+            t.setFocusable(true);
+            t.setOnClickListener(v -> {
+                JSONObject item = new JSONObject();
+                set(item, "type", "word");
+                set(item, "note", line);
+                a.record(item);
+                if (a.storageAvailable()) {
+                    t.setText("♥  " + line);
+                    t.setContentDescription(line + " В избранном");
+                    t.setOnClickListener(null);
+                    t.setClickable(false);
+                    t.announceForAccessibility("В избранном");
+                }
+            });
+        }
+        a.button("К избранному",this::words);
     }
 
     void joy() {

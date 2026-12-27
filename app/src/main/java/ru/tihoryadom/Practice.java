@@ -63,10 +63,10 @@ final class Practice {
             case "breath":
                 a.page("Дыхание", a::choose);
                 a.heading("В своём ритме");
-                a.text("Вдох на четыре счёта, затем выдох на четыре. Цветок раскрывается на вдохе и закрывается на выдохе.");
-                a.card("Не нужно дышать глубоко. Если закружится голова, остановись и вернись к обычному дыханию.");
-                a.button("Без задержки · 48 с", () -> breathe(false));
-                a.soft("С паузой после вдоха · 1 мин", () -> breathe(true));
+                a.text("Вдох на четыре счёта, задержка на два и выдох на четыре. Следи за цветком и слушай счёт.");
+                a.card("Дыши без усилия. Если задержка некомфортна, сразу выдыхай. При головокружении остановись и дыши как обычно.");
+                a.button("Начать 4–2–4 · 1 мин", () -> breathe(true));
+                a.soft("Без задержки · 48 с", () -> breathe(false));
                 break;
             case "move":
                 a.page("Движение", a::choose);
@@ -117,7 +117,7 @@ final class Practice {
         Session s = new Session("breath", "Дыхание");
         for (int i = 0; i < 6; i++) {
             s.steps.add(new Step("Вдох", "Мягко вдохни, без усилия.", 4, 0));
-            if (hold) s.steps.add(new Step("Пауза", "Если некомфортно, сразу выдыхай.", 2, 1));
+            if (hold) s.steps.add(new Step("Задержка", "Если удобно, на два счёта. Можно выдохнуть сразу.", 2, 1));
             s.steps.add(new Step("Выдох", "Спокойно отпусти воздух.", 4, 2));
         }
         s.start();
@@ -305,7 +305,7 @@ final class Practice {
                 if (breathing) {
                     int cycle = index / (steps.size() / 6) + 1;
                     label = "Круг " + cycle + " из 6  ·  " + (second + 1) + " из " + p.seconds;
-                    String[] words = {p.title + ", раз", "Два", "Три", "Четыре"};
+                    String[] words = {p.pose==1 ? "Пауза, раз" : p.title + ", раз", "Два", "Три", "Четыре"};
                     a.say(words[second]);
                 } else if (manual) {
                     label = "Ощущение " + (p.pose + 1) + " из " + SENSES.length;

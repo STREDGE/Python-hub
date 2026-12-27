@@ -12,6 +12,22 @@ import org.json.*;
 
 public final class MainActivity extends QuietActivity {
     static final String[] PHRASES = {
+        "Как хорошо, что ты есть.",
+        "Ты молодец, что продолжаешь пробовать.",
+        "Здорово, что в этом мире есть именно ты.",
+        "Ты заслуживаешь добрых слов просто так.",
+        "В тебе столько всего интересного. Даже то, что кажется тебе обычным, может кого-то восхищать.",
+        "Пусть сегодня найдётся минутка для любимой песни.",
+        "Мне нравится, что у меня есть свои маленькие странности.",
+        "Тебе можно гордиться собой и за маленькие шаги.",
+        "Пусть сегодня кто-нибудь улыбнётся тебе просто так.",
+        "Хорошо, что у тебя свой взгляд на мир.",
+        "Сегодня можно оставить время для того, что просто нравится.",
+        "Иногда лучший план на вечер — тёплые носки и любимый фильм.",
+        "Ты можешь быть собой. Этого уже достаточно.",
+        "Пусть сегодня будет повод посмеяться от души.",
+        "За твоими маленькими победами бывает столько труда. Спасибо тебе за него.",
+        "Тебе идёт быть собой.",
         "Мне не обязательно решать всю свою жизнь сегодня.",
         "Я могу нуждаться в помощи. Я могу просить о ней.",
         "Мне не обязательно любить себя, чтобы заботиться о себе.",
@@ -27,17 +43,48 @@ public final class MainActivity extends QuietActivity {
         "Можно начать с одного тёплого жеста по отношению к себе.",
         "Мне не нужно заслуживать отдых."
     };
-    static final String[] IDS={"breath","ground","senses","body","move","flowers","find","dog","garden","validate","joy","match3","needs","improve"};
+    static final String[] IDS={"breath","ground","senses","body","move","colors","find","dog","garden","validate","joy","match3","needs","moment","digits"};
     static final String[] NAMES={"Подыши со мной","Заземление 5–4–3–2–1","Почувствовать опору",
-        "Отпустить напряжение","Немного движения","Цветы под звёздами","Найди меня","Щенок рядом",
-        "Сад спокойствия","Признать свои чувства","Маленькие шаги","Три в ряд","От эмоции к потребности","IMPROVE"};
+        "Отпустить напряжение","Немного движения","Цвета на картине","Найди меня","Щенок рядом",
+        "Зимний сад","Признать свои чувства","Маленькие шаги","Три в ряд","От эмоции к потребности","Сделать момент чуть легче","Найди цифру"};
     static final String[] DETAILS={"Ровный счёт и раскрывающийся цветок","От пяти вещей вокруг до одного вкуса",
         "Тепло, свежесть, звуки и прикосновения","Мягкое расслабление мышц","Пять движений с показом",
-        "Найти цветы на картине","Рассмотреть уютную комнату","Погладить, покормить или поиграть",
-        "Полить цветы и увидеть бутоны","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут","Три группы фигурок без спешки","Понять, чего хочется и что может помочь","Сделать этот момент чуть легче"};
+        "Найти оттенки у Ван Гога","Отыскать детали на трёх картинах","Погладить, покормить или поиграть",
+        "Побыть в зимнем саду и вырастить цветы","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут","Собрать шесть групп без спешки","Понять, чего хочется и что может помочь","Выбрать посильное действие на сейчас","Отыскать одну цифру в сетке 9 × 9"};
     private final Random random=new Random();
-    private int current, initial=-1;
+    private int initial=-1;
     private String previous="";
+    private String sessionId;
+
+    @Override protected void onResume(){
+        super.onResume();
+        Journal.visit(this);
+    }
+
+    private void beginLog(int index){
+        sessionId=java.util.UUID.randomUUID().toString();
+        JSONObject item=entry("exercise","");
+        try{
+            item.put("session",sessionId).put("name",NAMES[index]).put("before",initial)
+                .put("after",-1).put("change","").put("started",true);
+            record(item);
+        }catch(JSONException e){throw new IllegalStateException(e);}
+    }
+
+    // The automatic entry and an optional handwritten note belong to one practice.
+    private void updateLog(int after,String change,String note,boolean meeting){
+        JSONArray data=entries();
+        for(int i=data.length()-1;i>=0;i--){
+            JSONObject item=data.optJSONObject(i);
+            if(item==null||sessionId==null||!sessionId.equals(item.optString("session")))continue;
+            try{
+                item.put("started",false).put("after",after).put("change",change);
+                if(note!=null)item.put("note",note).put("meeting",meeting);
+                replaceEntries(data);
+            }catch(JSONException e){throw new IllegalStateException(e);}
+            return;
+        }
+    }
 
     @Override public void onRequestPermissionsResult(int code,String[] p,int[] result) {
         super.onRequestPermissionsResult(code,p,result);
@@ -57,12 +104,13 @@ public final class MainActivity extends QuietActivity {
         TextView sub=label("Можно на минуту остановиться",19);
         sub.setTypeface(Typeface.SERIF,Typeface.ITALIC);sub.setTextColor(0xff596046);
         add(new Meadow(this,true),145);
-        Button main=button("Мне не очень хорошо",this::choose);
+        Button main=button("Мне сейчас нехорошо",this::choose);
         main.setTextSize(19);main.setMinHeight(dp(62));
         soft("Дневник состояния",()->new Journal(this).open());
         reminder();
         heading("Моё пространство");
-        row("Слова поддержки","Сохранённые и свои фразы",()->new Journal(this).words());
+        row("Что мне помогало","Мои практики и действия за всё время",()->new Journal(this).allOutcomes());
+        row("Слова поддержки","Тёплые фразы, избранное и свои слова",()->new Journal(this).words());
         row("Копилка радости","Небольшие приятные моменты",()->new Journal(this).joy());
         row("На следующую встречу","Заметки для разговора с психологом",()->new Journal(this).therapy());
         row("Напоминания","Выбрать время или отключить",()->Reminder.open(this));
@@ -76,12 +124,12 @@ public final class MainActivity extends QuietActivity {
         text("Здесь собраны упражнения на внимание и заботу о себе, в том числе навыки ДБТ. Ты можешь остановиться в любой момент. Если состояние ухудшается, свяжись с близким человеком или специалистом.");
         card("Здесь нет дежурного психолога. Помощник следует готовым подсказкам, не отслеживает самочувствие в фоне и не вызывает помощь.");
         heading("Только на этом устройстве");
-        text("Записи зашифрованы с помощью Android Keystore. У приложения нет разрешения на интернет. Человек с доступом к разблокированному телефону сможет открыть дневник. Удаление приложения или его данных удалит записи.");
+        text("Дни посещений, названия начатых практик и выбранные оценки автоматически попадают в дневник. Ответы на вопросы внутри практик сохраняются только по твоему выбору. Записи зашифрованы с помощью Android Keystore. У приложения нет разрешения на интернет. Человек с доступом к разблокированному телефону сможет открыть дневник. Удаление приложения или его данных удалит записи.");
         text("В уведомлениях появляются только общие фразы. Для голосовых подсказок нужен установленный русский голос Android с поддержкой работы без интернета.");
         soft("Удалить все записи и личные фразы",()->new AlertDialog.Builder(this)
             .setTitle("Очистить дневник?")
-            .setMessage("Записи, копилка, заметки и твои слова поддержки удалятся без возможности восстановления.")
-            .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(dialog,id)->{replaceEntries(new JSONArray());home();}).show());
+            .setMessage("История посещений и практик, записи, копилка, заметки и твои слова поддержки удалятся без возможности восстановления.")
+            .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(dialog,id)->{replaceEntries(new JSONArray());Journal.clearVisits(this);sessionId=null;home();}).show());
     }
 
     private void row(String name,String hint,Runnable action){
@@ -140,7 +188,7 @@ public final class MainActivity extends QuietActivity {
             heading("Раньше становилось легче");
             button(NAMES[best],()->before(best));
         }
-        for(int n:new int[]{0,1,2,3,4,5,6,7,8,11,9,12,13,10}){
+        for(int n:new int[]{0,1,2,3,4,5,6,7,8,11,14,9,12,13,10}){
             if(n==0)heading("Дыхание и тело");
             if(n==5)heading("Переключить внимание");
             if(n==9)heading("Время для себя");
@@ -167,25 +215,28 @@ public final class MainActivity extends QuietActivity {
     }
 
     void before(int n){
-        current=n; initial=-1;
+         initial=-1;
         page(NAMES[n],this::choose);
         heading("Перед началом");
-        text("Можно сразу начать. Если хочется, отметь, насколько сейчас тревожно.");
+        text("Насколько тебе сейчас тяжело? Если не хочется выбирать балл, можно сразу начать.");
         Button go=button("Начать без оценки",()->start(n));
         scale("0 — спокойно, 10 — очень тяжело",-1,value->{initial=value;go.setText("Начать");});
-        text("Оценка нужна только тебе. Сохранить её в дневнике можно в конце.");
+        text("Название практики и твои оценки сохранятся в дневнике на телефоне. Их можно удалить.");
     }
     void start(int n){
-        current=n;
-        if(n==12||n==13)new Moments(this,n==12).step(0);
+        beginLog(n);
+        if(n==14)new Digits(this).open();
+        else if(n==12||n==13)new Moments(this,n==12).step(0);
         else if(n==11)new Triples(this).open();
         else if(n==1||n==9)new Reflect(this).open(IDS[n]);
-        else if(n>=5&&n<=8)new Scenes(this).open(IDS[n]);
+        else if(n==5||n==6)new Gallery(this,n==5).open();
+        else if(n==7||n==8)new Scenes(this).open(IDS[n]);
         else new Practice(this).open(IDS[n]);
 
     }
 
     void finishExercise(){
+        updateLog(-1,"",null,false);
         page("Как ты сейчас?",this::choose);
         String[] questions={"Стало ли тебе хоть немного легче? Можно ответить как есть.",
             "Что сейчас в теле и в мыслях? Дай себе немного времени.",
@@ -193,7 +244,8 @@ public final class MainActivity extends QuietActivity {
         String question=questions[random.nextInt(questions.length)];
         text(question);say("Как ты сейчас? "+question);
         int[] end={-1};
-        scale("Тревога сейчас · по желанию",-1,n->end[0]=n);
+        label("По желанию · 0 — спокойно, 10 — очень тяжело",15);
+        scale("Насколько тебе сейчас тяжело?",-1,n->{end[0]=n;updateLog(n,"",null,false);});
         if(initial>=0)text("Перед практикой было "+initial+" из 10.");
         for(String choice:new String[]{"Легче","Без изменений","Хуже","Трудно сказать"})
             soft(choice,()->result(choice,end[0]));
@@ -201,6 +253,7 @@ public final class MainActivity extends QuietActivity {
     }
 
     void result(String change,int after){
+        updateLog(after,change,null,false);
         page("Минута заботы",this::home);
         boolean worse=change.equals("Хуже")||(initial>=0&&after>initial);
         boolean better=change.equals("Легче")&&!worse;
@@ -217,19 +270,16 @@ public final class MainActivity extends QuietActivity {
         if(!better)button("Попробовать другую практику",this::choose);
         soft("Отдохнуть и вернуться на главную",this::home);
         if(better)soft("Выбрать ещё одну практику",this::choose);
-        if(initial>=0||after>=0)text("Тревога   "+(initial<0?"—":initial)+"  →  "+(after<0?"—":after)+"   из 10");
+        if(initial>=0||after>=0)text("Как тяжело было и стало   "+(initial<0?"—":initial)+"  →  "+(after<0?"—":after)+"   из 10");
         if(!better||random.nextInt(3)==0)text("Если захочется, эту ситуацию можно обсудить на ближайшей встрече с психологом.");
+        if(storageAvailable())text("Практика и твой ответ уже в дневнике. Можно добавить пару слов для себя.");
         EditText note=input("Что хочется запомнить?");
         CheckBox mark=new CheckBox(this);mark.setText("Взять на встречу с психологом");mark.setTextColor(INK);add(mark,-2);
-        Button save=button("Сохранить в дневник",()->{});
+        Button save=button("Сохранить заметку",()->{});
         save.setOnClickListener(v->{
-            JSONObject data=entry("exercise",note.getText().toString().trim());
-            try{
-                data.put("before",initial).put("after",after).put("name",NAMES[current])
-                    .put("change",change).put("meeting",mark.isChecked());
-            }catch(JSONException e){throw new IllegalStateException(e);}
-            record(data);if(!storageAvailable())return;mark.setEnabled(false);note.setEnabled(false);
-            save.setEnabled(false);save.setText("Запись добавлена");
+            updateLog(after,change,note.getText().toString().trim(),mark.isChecked());
+            if(!storageAvailable())return;mark.setEnabled(false);note.setEnabled(false);
+            save.setEnabled(false);save.setText("Заметка сохранена");
         });
         reminder();
     }

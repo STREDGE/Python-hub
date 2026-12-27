@@ -14,9 +14,9 @@ import java.util.Random;
 
 /** A short match-three practice. All state resolves before the optional visual transition. */
 final class Triples {
-    private static final int N = 6, SIZE = N*N, GOAL = 3;
+    private static final int N = 6, SIZE = N*N, GOAL = 6;
     private static final String[] NAMES = {"Корона", "Цветок", "Капля", "Пузырёк", "Листик"};
-    private static final String INTRO = "Коснись двух соседних фишек по горизонтали или вертикали, чтобы поменять их местами. Собери три группы из трёх или больше одинаковых фишек в ряд.";
+    private static final String INTRO = "Коснись двух соседних фишек по горизонтали или вертикали, чтобы поменять их местами. Собери шесть групп. В каждой — не меньше трёх одинаковых фишек в ряд.";
     private final MainActivity a;
     private final Random random = new Random();
     private final int[] cells = new int[SIZE];
@@ -229,7 +229,7 @@ final class Triples {
                 Arrays.fill(source, -1);
             }
             hint.setVisibility(View.GONE);
-            note = "Три группы собрались. Можно перевести дыхание и заметить, как тебе сейчас.";
+            note = "Все шесть групп собраны. Можно перевести дыхание и заметить, как тебе сейчас.";
         } else if (firstMove() == null) {
             fill();
             Arrays.fill(source, -1);

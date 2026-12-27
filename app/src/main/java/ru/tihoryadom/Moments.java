@@ -20,7 +20,7 @@ final class Moments {
     Moments(MainActivity activity,boolean explore){
         a=activity;
         needs=explore;
-        title=needs?"От эмоции к потребности":"IMPROVE";
+        title=needs?"От эмоции к потребности":"Сделать момент чуть легче";
         prompts=needs?new String[]{
             "Что произошло?","Что ты чувствуешь?","Чего сейчас не хватает?","Что можно сделать для себя?"}
             :new String[]{"Что сделает эту минуту немного легче?","Что хочется попробовать?",
@@ -42,7 +42,6 @@ final class Moments {
         TextView tag=a.label("Шаг "+(n+1)+" из 4",15);
         tag.setTextColor(QuietActivity.MOSS);
         tag.setTypeface(Typeface.DEFAULT_BOLD);
-        if(n==0&&!needs)a.text("Как облегчить этот момент");
         a.heading(prompts[n]);
         a.card(tips[n]);
         if(n>0&&!answers[n-1].isEmpty())a.text("Твой ответ · "+answers[n-1]);

@@ -14,26 +14,14 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.TextView;
 
-/** Four self-contained illustrations. Positions and tap regions share a 360 × 320 artboard. */
+/** The puppy and the conservatory. Positions and tap regions share a 360 × 320 artboard. */
 final class Scenes {
     private static final String[] TITLES = {
-        "Цветы под звёздами", "Тихая комната", "Щенок рядом", "Сад на окне"
+        "Щенок рядом", "Зимний сад"
     };
     private static final String[] INTRO = {
-        "На лугу в духе Ван Гога спрятались 5 красных, 4 синих, 3 зелёных, 2 жёлтых и 1 белый цветок. Касайся их в любом порядке.",
-        "Здесь спрятались кошка, ручка и чашка. Если хочется, найди их и коснись каждой находки.",
         "Проведи пальцем по шёрстке щенка или просто коснись его. Можно выбрать и другое занятие.",
         "Коснись горшка и выбери, как позаботиться о растении. После трёх разных действий оно зацветёт."
-    };
-    private static final int[] PETALS = {
-        0xffef5446, 0xff3887fa, 0xff67cc63, 0xffffce46, 0xfffffff8
-    };
-    private static final String[] COLORS = {"Красный", "Синий", "Зелёный", "Жёлтый", "Белый"};
-    private static final int[] FIELD = {1,0,2,1,0, 3,2,0,4,1, 0,1,3,2,0};
-    private static final String[] ITEMS = {"Кошка", "Ручка", "Чашка"};
-    private static final String[] FOUND = {
-        "Кошка дремлет на мягкой подушке.", "Ручка лежит на краю раскрытой тетради.",
-        "Нашлась чашка. Видишь, как над ней вьётся пар?"
     };
     private static final String[] DOG_ACTIONS = {
         "Погладить", "Покормить", "Дать воды", "Поиграть с мячом", "Уложить спать", "Расчесать"
@@ -46,7 +34,7 @@ final class Scenes {
         "Щенок уютно устроился и задремал. Можно немного побыть с ним в тишине.",
         "Щётка мягко скользит по шёрстке. Щенок довольно щурится."
     };
-    private static final String[] PLANTS = {"Ромашка", "Астра", "Календула"};
+    private static final String[] PLANTS = {"Роза", "Пион", "Ромашка"};
     private static final String[] CARE = {"Полить", "Удобрить", "Протереть листья"};
     private static final String[] CARE_DONE = {"Земля увлажнена.", "Корни получили питание.", "Листья блестят."};
     private static final String GARDEN_KEY = "garden.v1";
@@ -57,7 +45,7 @@ final class Scenes {
     private TextView message;
     private final Button[] tools = new Button[3];
     private Button replant;
-    private int kind, picked, selected, garden, action, last;
+    private int kind, selected, garden, action;
     private float phase = 1;
     private ValueAnimator motion;
 
@@ -67,34 +55,20 @@ final class Scenes {
 
     void open(String id) {
         kind = switch (id) {
-            case "flowers" -> 0;
-            case "find" -> 1;
             case "dog" -> 2;
             case "garden" -> 3;
             default -> throw new IllegalArgumentException(id);
         };
-        a.page(TITLES[kind], a::choose);
-        picked = selected = 0;
-        action = last = -1;
+        a.page(TITLES[kind-2], a::choose);
+        selected = 0;
+        action = -1;
         phase = 1;
-        a.text(INTRO[kind]);
+        a.text(INTRO[kind-2]);
         picture = new Picture();
         a.add(picture, 310);
         message = a.card("");
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         switch (kind) {
-            case 0 -> {
-                for (int i = 0; i < FIELD.length; i++) {
-                    picture.target(x(i), y(i), 66, 64, COLORS[FIELD[i]] + " цветок");
-                }
-                message.setText("Можно начать с любого цветка, который тебе понравился.");
-            }
-            case 1 -> {
-                picture.target(84, 180, 138, 108, ITEMS[0]);
-                picture.target(186, 276, 119, 68, ITEMS[1]);
-                picture.target(290, 223, 108, 91, ITEMS[2]);
-                message.setText("Посмотри, куда падает свет из окна.");
-            }
             case 2 -> {
                 picture.target(177, 154, 227, 247, "Погладить щенка");
                 message.setText("Щенок рядом. Можно просто посидеть вместе.");
@@ -130,24 +104,12 @@ final class Scenes {
         }
         a.button("Завершить упражнение", a::finishExercise);
         a.onLeave(this::stopMotion);
-        a.say(INTRO[kind]);
+        a.say(INTRO[kind-2]);
     }
 
     private void answer(String text) {
         message.setText(text);
         a.say(text);
-    }
-
-    private static int x(int i) {
-        return 36 + 72 * (i % 5) + (i / 5 == 1 ? 3 : -2);
-    }
-
-    private static int y(int i) {
-        return 139 + 69 * (i / 5) + (i % 2 == 0 ? 2 : -3);
-    }
-
-    private boolean marked(int i) {
-        return (picked & (1 << i)) != 0;
     }
 
     private void tap(int i) {
@@ -159,41 +121,6 @@ final class Scenes {
             refreshGarden();
             animate(420);
             answer(plantStatus());
-        } else if (!marked(i)) {
-            picked |= 1 << i;
-            picture.getChildAt(i).setSelected(true);
-            last = i;
-            animate(530);
-            String reply;
-            if (kind == 0) {
-                int[] remaining = new int[5];
-                for (int j = 0; j < FIELD.length; j++) {
-                    if (!marked(j)) remaining[FIELD[j]]++;
-                }
-                StringBuilder status = new StringBuilder(COLORS[FIELD[i]] + " цветок найден.");
-                if (Integer.bitCount(picked) == FIELD.length) {
-                    status.append(" Весь луг в огоньках. Можно просто полюбоваться им.");
-                } else {
-                    status.append("\nЕщё на лугу");
-                    for (int j = 0; j < remaining.length; j++) {
-                        if (remaining[j] > 0) {
-                            status.append("  ").append(COLORS[j].toLowerCase(java.util.Locale.ROOT))
-                                .append(" × ").append(remaining[j]);
-                        }
-                    }
-                }
-                reply = status.toString();
-            } else {
-                reply = FOUND[i];
-                if (picked == 7) reply += " Все три находки здесь.";
-                else {
-                    reply += "\nЧто ещё есть в комнате?";
-                    for (int j = 0; j < ITEMS.length; j++) {
-                        if (!marked(j)) reply += "  " + ITEMS[j];
-                    }
-                }
-            }
-            answer(reply);
         }
     }
 
@@ -357,24 +284,11 @@ final class Scenes {
             path.addRoundRect(rect, 24, 24, Path.Direction.CW);
             c.clipPath(path);
             switch (kind) {
-                case 0 -> meadow(c);
-                case 1 -> room(c);
                 case 2 -> puppy(c);
                 case 3 -> windowsill(c);
             }
             for (int i = 0; i < getChildCount(); i++) {
                 Spot s = (Spot) getChildAt(i);
-                if (kind < 2 && marked(i)) {
-                    float cx = s.x + s.w * .22f;
-                    float cy = s.y - s.h * .24f;
-                    if (last == i && phase < 1) {
-                        ring(c, cx, cy, 10 + 20 * phase, 2, Color.argb((int)(220*(1-phase)),255,253,218));
-                    }
-                    dot(c, cx, cy, 11, 0xfffffde8);
-                    dot(c, cx, cy, 9.5f, 0xff346449);
-                    line(c, cx-4, cy, cx-1, cy+3, 2, Color.WHITE);
-                    line(c, cx-1, cy+3, cx+5, cy-4, 2, Color.WHITE);
-                }
                 if (s.isFocused()) {
                     p.setStyle(Paint.Style.STROKE);
                     rect.set(s.x - s.w/2f, s.y - s.h/2f, s.x + s.w/2f, s.y + s.h/2f);
@@ -446,189 +360,6 @@ final class Scenes {
 
         private float wave(float radians) {
             return (float) Math.sin(radians);
-        }
-
-        private void flower(Canvas c, float x, float y, float size, int color, int petals) {
-            c.save();
-            c.translate(x,y);
-            c.scale(size,size);
-            for (int k = 0; k < petals; k++) {
-                c.rotate(360f/petals);
-                float stem = k%2 == 0 ? 14 : 12;
-                oval(c,0,-stem,8,13,6,0x55203226);
-                oval(c,0,-stem,7.1f,12,6,color);
-                oval(c,-3,-stem-2,1.7f,6,11,0x66ffffff);
-                line(c,0,-7,2,-16,1.4f,0x41322923);
-            }
-            dot(c,0,0,9,0xff783d26);
-            dot(c,0,0,7,0xffb76927);
-            for (int i=0; i<7; i++) {
-                c.rotate(360f/7);
-                dot(c,0,4.6f,1.6f,0xffffda7c);
-            }
-            dot(c,0,0,2,CREAM);
-            c.restore();
-        }
-
-        private void meadow(Canvas c) {
-            sky(c,0xff233863,0xff569ba7);
-            // Short directional marks follow the currents in the night sky.
-            for (int row = 0; row < 17; row++) {
-                for (int j = 0; j < 31; j++) {
-                    float x = 12*j + row%3*3;
-                    float a = x*.031f + row*.24f;
-                    float y = row*6 + 8*wave(a);
-                    line(c,x,y,x+8,y+2*wave(a+1.57f),2.6f,
-                            (row+j)%4==0 ? 0x6051bce7 : 0x3865a3d8);
-                }
-            }
-            for (int i=0; i<105; i++) {
-                float t = .16f*i;
-                float r = 2 + t*2.15f;
-                float x = 148+r*1.65f*wave(t+1.57f), y = 44+r*.85f*wave(t);
-                float u = t+.12f;
-                line(c,x,y,148+r*1.65f*wave(u+1.57f),44+r*.85f*wave(u),
-                        3+i*.018f,i%3==0 ? 0xffa4d5d4 : 0xff77b4cb);
-            }
-            for (int i=0; i<8; i++) {
-                int x = 18+(i*79)%325, y = 14+(i*37)%57;
-                if ((x>93 && x<203) || x>275) continue;
-                dot(c,x,y,11,0x3cffe3a2);
-                sparkle(c,x,y,6,0xffffeebb);
-                dot(c,x,y,3,CREAM);
-            }
-            for (int r=32; r>16; r-=5) ring(c,302,42,r,3,0x54fbd978);
-            dot(c,302,42,18,0xffffdd71);
-            dot(c,309,36,14,0xff40688d);
-            oval(c,255,140,186,68,-7,0xff284f66);
-            oval(c,60,153,190,69,6,0xff243f54);
-            for (int j=0; j<5; j++) {
-                int x=138+j*28, y=92+j%3*4;
-                box(c,x,y,x+22,y+23,1,0xff958665);
-                triangle(c,x-3,y,x+10,y-11,x+25,y,0xff623e36);
-                box(c,x+5,y+5,x+9,y+12,1,0xffffe697);
-            }
-            oval(c,180,254,305,150,-3,0xff244d47);
-            for (int i=0; i<340; i++) {
-                int x=i*139%371, y=116+i*97%214;
-                line(c,x,y,x+5*wave(i),y-6-i%8,2,
-                        i%3==0 ? 0x66739c56 : 0x58587f6c);
-            }
-            for (int i=0; i<FIELD.length; i++) {
-                int x=x(i), y=y(i);
-                curve(c,x,y,x-5,y+20,x+3,y+44,4,0xff80a36b);
-                oval(c,x-10,y+29,11,4,29,0xff658c63);
-                oval(c,x+8,y+26,10,4,-42,0xff86a867);
-                flower(c,x,y,(i==last ? 1+.17f*wave(phase*3.14159f) : 1),PETALS[FIELD[i]],7+i%3);
-            }
-        }
-
-        private void landscape(Canvas c) {
-            sky(c,0xffafd7d2,0xffffefc9);
-            dot(c,280,62,43,0x55ffe9ae);
-            dot(c,280,62,30,0xffffe7ab);
-            oval(c,101,47,45,7,0,0x99ffffef);
-            oval(c,93,42,19,10,0,0x99ffffef);
-            oval(c,28,186,192,80,5,0xff97bba2);
-            oval(c,309,178,180,69,-4,0xff85a68b);
-            oval(c,76,237,235,77,-6,0xff657f62);
-            for (int i=0; i<10; i++) {
-                int x=20+i*37, y=146+i*23%42;
-                oval(c,x,y,10,27+i%3*3,0,i%2==1 ? 0xff54785d : 0xff608a71);
-            }
-            box(c,0,0,360,13,0,0xfff9e3be);
-            box(c,0,0,14,260,0,0xfff9e3be);
-            box(c,346,0,360,260,0,0xfff9e3be);
-            box(c,0,88,360,96,0,0xffffebc9);
-        }
-
-        private void room(Canvas c) {
-            landscape(c);
-            box(c,155,0,166,200,0,0xfff6dfb4);
-            box(c,0,169,360,320,0,0xffd5a477);
-            box(c,0,167,360,177,1,0xffffdda1);
-            for (int i=0; i<5; i++) {
-                oval(c,17+i*13,36,14,112,14, i%2==0?0xffdda58a:0xffe6b495);
-            }
-            // Hanging plant and framed botanical print.
-            box(c,236,0,360,168,0,0xffeccea4);
-            box(c,266,25,338,115,3,0xff916446);
-            box(c,270,29,334,111,1,CREAM);
-            line(c,302,100,302,56,2,0xff557853);
-            oval(c,292,82,12,5,28,0xff759160);
-            oval(c,312,91,12,5,-36,0xff557853);
-            flower(c,302,58,.65f,0xffed9660,8);
-            line(c,116,0,92,59,2,INK);
-            line(c,116,0,140,59,2,INK);
-            for (int i=0; i<11; i++) {
-                oval(c,116+23*wave(i*2),49+8*wave(i),7,18,8*i-40,
-                        i%2==1 ? 0xff456849 : 0xff799657);
-            }
-            box(c,93,53,139,79,12,0xffbe704c);
-            box(c,89,52,143,60,3,0xffe59b69);
-            for (int i=0; i<6; i++) {
-                oval(c,140+5*wave(i),57+i*6,7,4,i%2==0?35:-35,0xff608045);
-            }
-            // The cat on its cushion.
-            oval(c,83,222,81,12,0,0x30925530);
-            box(c,10,187,154,222,19,0xff748d83);
-            line(c,20,208,144,208,2,0xffb3c39e);
-            oval(c,69,179,52,30,-12,0xffd88043);
-            for (int i=0; i<3; i++) {
-                oval(c,43+i*14,164-i*3,4,10,-16,0xffa75831);
-            }
-            curve(c,31,175,5,216,93,196,14,0xffbe6939);
-            triangle(c,80,166,82,128,105,149,0xffdc8041);
-            triangle(c,109,149,137,129,134,173,0xffdc8041);
-            triangle(c,86,151,86,136,97,148,0xfff8bd99);
-            triangle(c,119,150,132,138,130,156,0xfff8bd99);
-            oval(c,108,170,33,26,0,0xffec9752);
-            oval(c,106,180,20,12,0,CREAM);
-            for (int side : new int[]{-1,1}) {
-                int x=108+side*13;
-                curve(c,x-6,168,x,174,x+6,168,2.4f,INK);
-                line(c,108+side*14,180,108+side*40,177,1.4f,INK);
-                line(c,108+side*14,182,108+side*37,187,1.4f,INK);
-                oval(c,108+side*17,195,11,6,0,CREAM);
-            }
-            triangle(c,103,176,112,176,108,181,INK);
-            // Books, tabletop, open notebook and fountain pen.
-            for (int j=0; j<3; j++) {
-                int x=173+j*4, y=180-j*16;
-                box(c,x,y,x+72,y+16,4,j%2==0?0xff59776e:0xffad634c);
-                box(c,x+3,y+3,x+66,y+13,3,0xffffe3bd);
-            }
-            box(c,0,229,360,320,3,0xffbd8159);
-            box(c,0,228,360,234,1,0xffedbb84);
-            oval(c,172,286,105,34,-5,0x23653a28);
-            c.save(); c.rotate(-6,172,273);
-            box(c,72,237,259,311,5,0xff698381);
-            box(c,76,237,255,306,4,0xffffedc6);
-            line(c,161,238,161,305,2,0xffe9cfaa);
-            for (int j=0; j<6; j++) {
-                line(c,85,248+9*j,150,248+9*j,1,0xffd6c6a9);
-                line(c,171,248+9*j,243,248+9*j,1,0xffd6c6a9);
-            }
-            c.restore();
-            c.save(); c.rotate(-22,186,276);
-            box(c,135,270,233,282,5,0xff224764);
-            box(c,195,270,200,282,1,0xffe1ae46);
-            line(c,204,273,228,273,2,0xffefa84e);
-            line(c,143,273,189,273,1.6f,0xff699699);
-            triangle(c,136,270,125,276,136,282,0xffda963a);
-            c.restore();
-            // Tea and steam.
-            oval(c,291,248,53,10,0,0xfff2d2ac);
-            ring(c,317,218,16,7,0xff34756d);
-            box(c,253,196,315,247,16,0xff43867b);
-            oval(c,284,198,31,8,0,CREAM);
-            oval(c,284,199,26,5,0,0xff995d39);
-            flower(c,284,224,.47f,CREAM,7);
-            for (int i=0; i<2; i++) {
-                int x=276+i*14;
-                curve(c,x,183,x-9,173,x,164,3,0x9ffffbed);
-                curve(c,x,164,x+8,155,x,147,3,0x9ffffbed);
-            }
         }
 
         private void heart(Canvas c, float x, float y, float s) {
@@ -751,66 +482,7 @@ final class Scenes {
         }
 
         private void windowsill(Canvas c) {
-            landscape(c);
-            box(c,0,234,360,320,0,0xffddb07d);
-            box(c,0,234,360,248,0,0xffffd6a0);
-            for (int j=0; j<3; j++) {
-                int x=68+j*112;
-                int mask=care(j);
-                if (selected==j) {
-                    box(c,x-53,45,x+53,293,26,0x55fffadd);
-                    oval(c,x,272,53,15,0,0xff3d6947);
-                    oval(c,x,272,49,12,0,0xffe6eedb);
-                } else oval(c,x,271,48,12,0,0x3576412b);
-                float t=selected==j && action>=0 ? phase : 1;
-                float growth=(mask==7 ? t : 0);
-                float y=119-Integer.bitCount(mask)*6-10*growth;
-                int stemColor=(mask&2)==2 ? 0xff346342 : 0xff4b774f;
-                curve(c,x,217,x+10,y+30,x,y,4,stemColor);
-                for (int k=0; k<4; k++) {
-                    int sign=k%2==0?1:-1;
-                    int u=x+sign*20+4, v=184-15*k;
-                    oval(c,u,v,25,11,-32*sign,stemColor);
-                    line(c,u-sign*17,v+10,u+sign*12,v-7,1.8f,0xff91b771);
-                    if ((mask&4)!=0 && k%2==0) sparkle(c,u+9,v-8,5,CREAM);
-                }
-                if (mask==7) {
-                    int color=j==0 ? Color.WHITE : j==1 ? 0xffee8aa1 : 0xffffb42d;
-                    flower(c,x,y,.5f+growth*.91f,color,j==0?12:j==1?9:14);
-                } else {
-                    oval(c,x,y,11,17,0,0xff638948);
-                    oval(c,x-5,y+5,7,13,-21,0xff96b56c);
-                }
-                int pot=j==0 ? 0xffbc644c : j==1 ? 0xff507b83 : 0xffc58330;
-                box(c,x-36,213,x+36,273,15,pot);
-                box(c,x-42,208,x+42,228,7,pot);
-                oval(c,x,208,42,10,0,pot);
-                oval(c,x,208,36,6,0,(mask&1)==1?0xff533629:0xff916145);
-                line(c,x-33,229,x+33,229,2,0x56623922);
-                for (int k=0; k<3; k++) {
-                    ring(c,x-17+k*17,248,5,1.6f,CREAM);
-                    if ((mask&(1<<k))!=0) dot(c,x-17+k*17,248,3.8f,CREAM);
-                }
-                if (j==selected) {
-                    triangle(c,x-9,307,x,295,x+9,307,0xff32593d);
-                    if (action>=0 && t<1) {
-                        if (action==2) {
-                            float u=x+22*wave(t*10), v=130+t*56;
-                            box(c,u-18,v-10,u+18,v+10,6,0xffffe894);
-                            sparkle(c,u+21,v-11,7,Color.WHITE);
-                        } else {
-                            for (int k=0; k<8; k++) {
-                                float drop=Math.max(0, Math.min(1,(t-k*.052f)*1.6f));
-                                if (drop==0 || drop==1) continue;
-                                int u=x-28+k*11%56;
-                                float v=84+drop*124;
-                                if (action==0) oval(c,u,v,4,7,0,0xff418ec8);
-                                else dot(c,u,v,4.5f,0xff916029);
-                            }
-                        }
-                    }
-                }
-            }
+            Conservatory.draw(c,garden,selected,action,phase);
         }
     }
 }
