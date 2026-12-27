@@ -14,7 +14,7 @@ import java.util.function.IntConsumer;
 import org.json.*;
 
 abstract class QuietActivity extends Activity {
-    static final int INK=0xff273d2d, MOSS=0xff4c6243, PALE=0xffe6eedb, PAPER=0xeafffdf6;
+    static final int INK=0xff302f25, MOSS=0xff626638, PALE=0xffeeeddc, PAPER=0xd9fffaf3;
     private static final int[] TONES = {0xffb5dcc6,0xffc7e0b0,0xffd9e8a4,0xffe7e5a0,0xfff6df98,
         0xffffce89,0xffffb883,0xfffda486,0xfff49281,0xffed827a,0xffeb7583};
     LinearLayout box;
@@ -127,7 +127,7 @@ abstract class QuietActivity extends Activity {
         int width=Math.min(getResources().getDisplayMetrics().widthPixels,dp(620));
         stage.addView(shell,new FrameLayout.LayoutParams(width,-1,Gravity.CENTER_HORIZONTAL));
         LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);
-        nav.setPadding(dp(10),dp(4),dp(10),dp(2));
+        nav.setPadding(dp(12),dp(6),dp(12),dp(2));
         if(goBack!=null) nav.addView(chip("‹  Назад",goBack,INK),new LinearLayout.LayoutParams(0,-2,1));
         else {
             TextView mark=new TextView(this);mark.setText("  ТИХО РЯДОМ");mark.setTextSize(12);mark.setLetterSpacing(.10f);
@@ -145,6 +145,7 @@ abstract class QuietActivity extends Activity {
         box.setPadding(dp(20),dp(4),dp(20),dp(36));scroll.addView(box,-1,-2);
         if(!title.isEmpty()){
             TextView t=label(title,32);t.setTypeface(Typeface.SERIF);t.setPadding(0,dp(6),0,dp(4));
+            t.setShadowLayer(dp(4),0,0,0xfffff8e9);
             if(Build.VERSION.SDK_INT>=28)t.setAccessibilityHeading(true);
         }
         scroll.scrollTo(0,0);
@@ -154,7 +155,7 @@ abstract class QuietActivity extends Activity {
         b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(48));b.setTextColor(ink);
         b.setPadding(dp(2),dp(4),dp(2),dp(4));b.setBackground(new RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x22667344),
-            shape(ink==INK?0x00ffffff:0xcffff8ea,22,0),null));
+            shape(ink==INK?0xa6fff9ef:0xebfff8ed,22,0),null));
         b.setStateListAnimator(null);b.setOnClickListener(v->action.run());return b;
     }
     void add(View v,int height){
@@ -165,9 +166,13 @@ abstract class QuietActivity extends Activity {
         TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(INK);
         v.setLineSpacing(0,1.08f);add(v,-2);return v;
     }
-    TextView text(String t){return label(t,17);}
+    TextView text(String t){
+        TextView v=label(t,17);
+        v.setShadowLayer(dp(4),0,0,0xfffff6e9);
+        return v;
+    }
     TextView heading(String t){
-        TextView v=label(t,23);v.setTypeface(Typeface.SERIF,Typeface.ITALIC);return v;
+        TextView v=label(t,23);v.setTypeface(Typeface.SERIF,Typeface.ITALIC);v.setShadowLayer(dp(3),0,0,0xfffcf6ec);return v;
     }
     TextView card(String t){
         TextView v=label(t,17);v.setPadding(dp(17),dp(15),dp(17),dp(15));
@@ -179,7 +184,7 @@ abstract class QuietActivity extends Activity {
         Button b=chip(t,r,strong?Color.WHITE:INK);b.setTextSize(17);b.setMinHeight(dp(54));
         b.setPadding(dp(14),dp(12),dp(14),dp(12));b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         b.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x30889674),
-            shape(strong?MOSS:0xd9eef1df,19,strong?0:0xc4ffffff),null));add(b,-2);return b;
+            shape(strong?MOSS:0xebfaf7ed,19,strong?0:0xf3ffffff),null));add(b,-2);return b;
     }
     EditText input(String hint){
         EditText e=new EditText(this);e.setHint(hint);e.setHintTextColor(0xff656851);e.setTextColor(INK);

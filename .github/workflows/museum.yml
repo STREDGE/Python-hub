@@ -1,37 +1,23 @@
-name: Source museum reproduction
+name: Check museum reproductions
 on:
   push:
-    branches: [main]
-    paths: ['.github/workflows/museum.yml']
+    paths: ['app/src/main/assets/**', '.github/workflows/museum.yml', 'ART.md']
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
-  museum:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 0
-      - run: python3 -m pip install -q pillow==11.3.0
-      - name: Store verified reproductions
+          persist-credentials: false
+      - name: Check offline gallery
         run: |
-          python3 -u - <<'PY'
-          from urllib.request import urlopen,Request
-          from pathlib import Path
-          import hashlib,io,colorsys
-          from PIL import Image,ImageStat
-          target=Path('app/src/main/assets')
-          target.mkdir(exist_ok=True,parents=True)
-          for name,url,sha in [('globe','https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/Hans_Holbein_the_Younger_-_The_Ambassadors_-_Google_Art_Project.jpg/1280px-Hans_Holbein_the_Younger_-_The_Ambassadors_-_Google_Art_Project.jpg','d847297b05bcb853ee809aff608197bd6c36171dada804941a236af32045ec63'),('snow','https://upload.wikimedia.org/wikipedia/commons/thumb/d/d8/Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_%28Winter%29_-_Google_Art_Project.jpg/1280px-Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_%28Winter%29_-_Google_Art_Project.jpg','4bacca0934ad71b0456b37d653e00841fde1c73668032244caffdcb9c52b90b4')]:
-              with urlopen(Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=30) as f:
-                  raw=f.read(12000000)
-              assert hashlib.sha256(raw).hexdigest()==sha
-              (target/(name+'.jpg')).write_bytes(raw)
-          PY
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/src/main/assets/{globe,snow}.jpg
-          git commit -m "art: bundle Holbein and Bruegel in the offline gallery"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          cd app/src/main/assets
+          sha256sum --check <<'HASHES'
+          7c9cf0f4933684baad328bee0442ce5a8201a8b1cb33abeaea85b2a9227c97ed  bedroom.jpg
+          4014314a2f2dd0c14daa1d642c3e71fd281715019794db5b7c6c7831c397f0df  arnolfini.jpg
+          d847297b05bcb853ee809aff608197bd6c36171dada804941a236af32045ec63  globe.jpg
+          4bacca0934ad71b0456b37d653e00841fde1c73668032244caffdcb9c52b90b4  snow.jpg
+          HASHES

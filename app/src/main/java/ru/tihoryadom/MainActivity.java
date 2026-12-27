@@ -100,16 +100,21 @@ public final class MainActivity extends QuietActivity {
 
     @Override void home(){
         page("",null);
-        TextView title=label("Как ты сейчас?",34);title.setTypeface(Typeface.SERIF);
+        TextView title=label("Как ты сейчас?",35);title.setTypeface(Typeface.SERIF);
+        title.setPadding(0,dp(22),0,0);title.setShadowLayer(dp(4),0,0,0xfffff4e3);
         TextView sub=label("Можно на минуту остановиться",19);
         sub.setTypeface(Typeface.SERIF,Typeface.ITALIC);sub.setTextColor(0xff596046);
-        add(new Meadow(this,true),145);
+        sub.setPadding(0,0,0,dp(18));sub.setShadowLayer(dp(4),0,0,0xfffff4e3);
         Button main=button("Мне сейчас нехорошо",this::choose);
         main.setTextSize(19);main.setMinHeight(dp(62));
         soft("Дневник состояния",()->new Journal(this).open());
+        soft("Что мне помогало",()->new Journal(this).allOutcomes());
         reminder();
-        heading("Моё пространство");
-        row("Что мне помогало","Мои практики и действия за всё время",()->new Journal(this).allOutcomes());
+        soft("Моё пространство   ›",this::space);
+    }
+
+    private void space(){
+        page("Моё пространство",this::home);
         row("Слова поддержки","Тёплые фразы, избранное и свои слова",()->new Journal(this).words());
         row("Копилка радости","Небольшие приятные моменты",()->new Journal(this).joy());
         row("На следующую встречу","Заметки для разговора с психологом",()->new Journal(this).therapy());
@@ -161,21 +166,21 @@ public final class MainActivity extends QuietActivity {
         pool.remove(previous);
         String line=pool.get(random.nextInt(pool.size()));previous=line;
         LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(LinearLayout.VERTICAL);
-        wrap.setBackground(shape(0xffe6e9ce,22,0xfffcf8ed));wrap.setPadding(dp(17),dp(14),dp(17),dp(4));add(wrap,-2);
-        TextView quote=new TextView(this);quote.setText(line);quote.setTextSize(20);quote.setTextColor(0xff3f492e);
+        wrap.setBackground(new OliveStroke());wrap.setPadding(dp(26),dp(22),dp(24),dp(13));add(wrap,-2);
+        TextView quote=new TextView(this);quote.setText("«"+line+"»");quote.setTextSize(20);quote.setTextColor(0xfffffcf1);
         quote.setTypeface(Typeface.SERIF,Typeface.ITALIC);wrap.addView(quote);
-        Button keep=new Button(this);keep.setAllCaps(false);keep.setTextColor(MOSS);keep.setTextSize(15);
+        Button keep=new Button(this);keep.setAllCaps(false);keep.setTextColor(Color.WHITE);keep.setTextSize(15);
         keep.setBackgroundColor(Color.TRANSPARENT);keep.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         keep.setPadding(0,0,0,0);keep.setText(saved.contains(line)?"♥  В моих словах":"♡  Сохранить фразу");
         keep.setOnClickListener(v->{
             if(!saved.contains(line)){record(entry("word",line));if(!storageAvailable())return;saved.add(line);keep.setText("♥  В моих словах");}
             else new Journal(this).words();
         });
-        wrap.addView(keep,-1,-2);
+        keep.setMinHeight(dp(48));
         Button hide=new Button(this);
-        hide.setText("Скрыть");hide.setTextSize(14);hide.setAllCaps(false);hide.setTextColor(MOSS);
+        hide.setText("Скрыть");hide.setTextSize(14);hide.setAllCaps(false);hide.setTextColor(Color.WHITE);
         hide.setBackgroundColor(Color.TRANSPARENT);hide.setOnClickListener(v->wrap.setVisibility(View.GONE));
-        wrap.removeView(keep);
+        hide.setMinHeight(dp(48));hide.setPadding(0,0,0,0);hide.setMinWidth(dp(62));
         LinearLayout actions=new LinearLayout(this);
         actions.addView(keep,new LinearLayout.LayoutParams(0,-2,1));actions.addView(hide);wrap.addView(actions);
     }

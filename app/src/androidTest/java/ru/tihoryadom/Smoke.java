@@ -45,24 +45,64 @@ public final class Smoke extends Instrumentation {
             screen("home", () -> {
                 check((a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0,
                         "Secure flag missing");
-                check(find(a.box, "Мне не очень хорошо") != null, "Missing main action");
+                check(find(a.box, "Мне сейчас нехорошо") != null, "Missing main action");
             });
             capture("home");
-            for (String id : new String[]{"dog", "garden", "flowers", "find"}) {
-                screen(id, () -> new Scenes(a).open(id));
-                if (id.equals("dog") || id.equals("garden")) capture(id);
-            }
+            screen("dog", () -> a.start(7));
+            capture("dog");
+            screen("garden", () -> a.start(8));
+            screen("garden care", () -> {
+                ViewGroup plants = (ViewGroup)a.box.getChildAt(2);
+                for(int j=0;j<3;j++){
+                    plants.getChildAt(j).performClick();
+                    click("Полить");
+                    click("Удобрить");
+                    click("Протереть листья");
+                }
+                check(a.read("garden.v1").equals("511"),"Some care steps were missed");
+            });
+            screen("garden restored", () -> new Scenes(a).open("garden"));
+            capture("garden");
+            museum();
+            digitSearch();
             screen("menu", a::choose);
             screen("last option", () -> {
                 check(a.box.getChildAt(a.box.getChildCount()-1)==find(a.box,"Не хочу делать упражнения"),"Everyday must be last");
                 click("Не хочу делать упражнения");
             });
             screen("warmth", () -> click("Вода и тепло"));
+            int[] n = new int[1];
+            ui(()->n[0]=a.entries().length());
             screen("shower", () -> click("Прими тёплый душ комфортной температуры."));
             screen("next idea", () -> click("Другая идея"));
+            screen("save next idea", () -> {
+                check(a.entries().length()==n[0]+1,"Suggestion created history");
+                click("Выбрать");
+                check(a.entries().length()==n[0]+2,"Explicit choice missing");
+            });
             screen("return to categories", () -> click("Все варианты"));
             screen("single idea", () -> click("Предложи одну идею"));
             screen("menu again", a::choose);
+            screen("record blanket",()->{
+                check(a.entries().length()==n[0]+2,"Random idea recorded automatically");
+                click("Не хочу делать упражнения");click("Вода и тепло");click("Укутайся в любимый плед.");
+                JSONObject blanket=a.entries().getJSONObject(n[0]+2);
+                check(blanket.getBoolean("everyday") && "Вода и тепло".equals(blanket.getString("category"))
+                    && blanket.getString("name").contains("плед") && blanket.getInt("after")==-1,"Everyday history");
+            });
+            screen("calendar of unscored practice",()->new Journal(a).open());
+            screen("day with blanket",()->{
+                TextView day=a.box.findViewWithTag("day-"+LocalDate.now());
+                check(day.getText().toString().endsWith("●✓"),"Unscored day must not have a number");
+                day.performClick();
+            });
+            screen("deferred rating",()->click("Отметить результат"));
+            screen("helped",()->click("Легче"));
+            screen("verify blanket",()->{
+                check(a.entries().getJSONObject(n[0]+2).getString("change").equals("Легче"),"Deferred outcome missing");
+                new Journal(a).allOutcomes();
+            });
+            capture("outcomes");
             screen("game menu", () -> a.before(11));
             screen("game", () -> click("Начать без оценки"));
             capture("game");
@@ -74,6 +114,10 @@ public final class Smoke extends Instrumentation {
                     check(move!=null && move.length>=2, "Unplayable starting board");
                     t.tap(move[0]); t.tap(move[1]);
                     check(t.groups()>=1, "Move did not clear a line");
+                    for(int j=1;j<6 && t.groups()<6;j++){
+                        move=t.firstMove();check(move!=null,"Board stuck");t.tap(move[0]);t.tap(move[1]);
+                    }
+                    check(t.groups()==6 && t.firstMove()==null, "Six lines required");
                 });
             }
             for(int practice:new int[]{12,13}){
@@ -118,23 +162,57 @@ public final class Smoke extends Instrumentation {
             screen("help", a::help);
             screen("vault", this::records);
             Journal journal = new Journal(a);
-            screen("calendar", journal::open);
+            screen("calendar", () -> {
+                // Populate only this clean test installation with synthetic history.
+                JSONArray demo=a.entries();
+                LocalDate now=LocalDate.now();
+                int[] example={3,4,0,6,8,2,7,5,4,3,1,6,2};
+                for(int d=1;d<now.getDayOfMonth();d++){
+                    if(d%4==0 || d%7==3)continue;
+                    long millis=now.withDayOfMonth(d).atTime(12,30).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+                    demo.put(new JSONObject().put("type","diary").put("time",millis).put("after",example[d%example.length]));
+                }
+                a.replaceEntries(demo);
+                journal.open();
+            });
+            capture("calendar");
             screen("week", () -> click("Неделя"));
             screen("year", () -> click("Год"));
             screen("month", () -> click("Месяц"));
-            screen("day", () -> click(LocalDate.now().getDayOfMonth() + "\n2"));
-            screen("statistics", () -> click("Динамика тревоги"));
+            screen("day", () -> {
+                TextView day=a.box.findViewWithTag("day-"+LocalDate.now());
+                check(day.getText().toString().endsWith("2✓"),"Daily mark");
+                day.performClick();
+                check(find(a.box,"До 7   →   после 2")!=null,"Day detail");
+            });
+            screen("statistics", () -> click("Динамика тревоги и состояния"));
             screen("words", journal::words);
+            screen("collection",()->click("Выбрать тёплые слова"));
+            screen("keep words",()->{
+                int before=a.entries().length();
+                click("♡  Как хорошо, что ты есть.");
+                check(a.entries().length()==before+1,"Did not save a warm phrase");
+            });
             screen("joy list", journal::joy);
             screen("therapy", journal::therapy);
             screen("start flow", () -> a.before(0));
             screen("before", () -> { click("7"); click("Начать"); });
-            screen("breathe", () -> click("Без задержки · 48 с"));
+            int[] length={0};
+            ui(()->length[0]=a.entries().length());
+            screen("breathe", () -> click("Начать 4–2–4 · 1 мин"));
+            awaitText("Вдох",2000);
+            awaitText("Задержка",6000);
+            awaitText("Пропустить задержку",1000);
+            capture("pause");
+            awaitText("Выдох",4500);
             screen("after", () -> click("Завершить"));
             screen("worse", () -> { click("8"); click("Хуже"); });
             screen("save", () -> {
-                click("Сохранить в дневник");
-                JSONObject record=a.entries().getJSONObject(1);
+                check(a.entries().length()==length[0],"No automatic history");
+                JSONObject record=a.entries().getJSONObject(length[0]-1);
+                check("Хуже".equals(record.getString("change")), "No automatic feedback");
+                click("Сохранить заметку");
+                check(a.entries().length()==length[0],"Duplicate on note save");
                 check(record.getInt("before")==7 && record.getInt("after")==8, "Wrong before/after");
                 check(find(a.box,"Связаться с кем-то")!=null,"Missing support path");
                 click("Попробовать другую практику");
@@ -150,15 +228,110 @@ public final class Smoke extends Instrumentation {
         finish(result, report);
     }
 
+    private void artTap(ArtView view, float x, float y) {
+        long t=android.os.SystemClock.uptimeMillis();
+        for (int action : new int[]{0,1}) {
+            android.view.MotionEvent e=android.view.MotionEvent.obtain(t,t+action*24,action,view.screenX(x),view.screenY(y),0);
+            try { check(view.dispatchTouchEvent(e), "Painting did not receive tap"); }
+            finally { e.recycle(); }
+        }
+    }
+
+    private void museum() throws Throwable {
+        Gallery colors = new Gallery(a,true);
+        screen("open colors",colors::open);
+        capture("colors");
+        screen("color hit testing",()->{
+            check(colors.view.getWidth()>0, "No painting");
+            artTap(colors.view,319f/570,180f/445);
+            check(colors.shades.count[0]==1,"Red quilt");
+            artTap(colors.view,319f/570,180f/445);
+            check(colors.shades.remaining()==14,"Duplicate counted");
+            for (int i=0; i<5; i++) {
+                int left=Shades.GOAL[i]-colors.shades.count[i];
+                for(int j=0;j<left;j++){
+                    int before=colors.shades.remaining();
+                    colors.hint();
+                    check(colors.view.performClick() && colors.shades.remaining()==before-1,"Unreachable hue "+i+" at "+j);
+                }
+                check(colors.shades.count[i]==Shades.GOAL[i],"Missing hue "+i);
+            }
+            check(colors.shades.remaining()==0, "Color set incomplete");
+        });
+        String[] scenes={"portrait","ambassadors","winter"};
+        for (int i=0;i<4;i++) {
+            int which=i%3;
+            Gallery search=new Gallery(a,false);
+            screen("next painting "+which,search::open);
+            check(search.painting==which,"Painting rotation");
+            if(i<3) capture(scenes[i]);
+            screen("details "+which,()->{
+                artTap(search.view,.55f,.52f);
+                check(search.step==0,"Miss counted");
+                for(Details d:Details.SETS[which]){
+                    int before=search.step;
+                    search.hint();
+                    search.hint();
+                    artTap(search.view,d.x,d.y);
+                    check(search.step==before+1, "Zoomed target "+d.name);
+                }
+            });
+        }
+    }
+
+    private void digitSearch() throws Throwable {
+        Digits first = new Digits(a);
+        screen("digits",first::open);
+        capture("digits");
+        int digit=first.target(), pos=first.position();
+        Digits next=new Digits(a);
+        screen("reopen digits",next::open);
+        screen("new target",()->{
+            check(next.target()!=digit && next.position()!=pos,"Same digit on re-entry");
+            int last=next.target(), previous=next.position();
+            next.tap((previous+1)%81);
+            check(!next.found(),"Distractor counted");
+            click("Показать область");
+            click("Показать цифру");
+            next.tap(previous);
+            check(next.found(),"Target missed");
+            click("Ещё одна сетка");
+            check(!next.found() && next.target()!=last && next.position()!=previous,"No new grid");
+        });
+        screen("persist digit",()->{
+            String saved = new Vault(a).read("digitsLast");
+            check(saved.equals(next.target()+":"+next.position()),"Last grid not saved");
+        });
+    }
+
+    private void awaitText(String label, long timeout) throws Throwable {
+        stage="wait for "+label;
+        long until=android.os.SystemClock.uptimeMillis()+timeout;
+        boolean[] seen={false};
+        while(android.os.SystemClock.uptimeMillis()<until){
+            ui(()->seen[0]=find(a.box,label)!=null);
+            if(seen[0])return;
+            android.os.SystemClock.sleep(90);
+        }
+        throw new AssertionError("Missing "+label);
+    }
+
     private void records() throws Exception {
+        int base=a.entries().length();
         String marker = "Пример № 1 • CI";
         a.record(new JSONObject().put("type", "diary").put("before", 7)
                 .put("after", 2).put("note", marker));
         JSONArray entries = a.entries();
-        check(entries.length() == 1 && marker.equals(entries.getJSONObject(0).getString("note")),
+        check(entries.length() == base+1 && marker.equals(entries.getJSONObject(base).getString("note")),
                 "Journal round trip failed");
-        String raw = a.getSharedPreferences("private-1", Context.MODE_PRIVATE).getString("entries", "");
-        check(!raw.isEmpty() && !raw.contains(marker) && !raw.equals(entries.toString()), "Storage format");
+        check(!a.getSharedPreferences("private-1", Context.MODE_PRIVATE).contains("entries"),"Legacy journal");
+        check(a.getDatabasePath("journal.db").isFile(),"Missing private database");
+        try (android.database.sqlite.SQLiteDatabase db=android.database.sqlite.SQLiteDatabase.openDatabase(
+                 a.getDatabasePath("journal.db").getPath(),null,android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
+             android.database.Cursor rows=db.rawQuery("SELECT payload FROM journal WHERE part=0",null)){
+            check(rows.moveToFirst() && !new String(rows.getBlob(0),java.nio.charset.StandardCharsets.UTF_8)
+                .contains(marker),"Plaintext diary");
+        }
         check(new Vault(a).read("entries").equals(entries.toString()), "Journal reopen failed");
     }
 
