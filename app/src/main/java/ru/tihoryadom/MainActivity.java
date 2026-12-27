@@ -27,14 +27,14 @@ public final class MainActivity extends QuietActivity {
         "Можно начать с одного тёплого жеста по отношению к себе.",
         "Мне не нужно заслуживать отдых."
     };
-    static final String[] IDS={"breath","ground","senses","body","move","flowers","find","dog","garden","validate","joy","match3"};
+    static final String[] IDS={"breath","ground","senses","body","move","flowers","find","dog","garden","validate","joy","match3","needs","improve"};
     static final String[] NAMES={"Подыши со мной","Заземление 5–4–3–2–1","Почувствовать опору",
         "Отпустить напряжение","Немного движения","Цветы под звёздами","Найди меня","Щенок рядом",
-        "Сад спокойствия","Признать свои чувства","Маленькие шаги","Три в ряд"};
+        "Сад спокойствия","Признать свои чувства","Маленькие шаги","Три в ряд","От эмоции к потребности","IMPROVE"};
     static final String[] DETAILS={"Ровный счёт и раскрывающийся цветок","От пяти вещей вокруг до одного вкуса",
         "Тепло, свежесть, звуки и прикосновения","Мягкое расслабление мышц","Пять движений с показом",
         "Найти цветы на картине","Рассмотреть уютную комнату","Погладить, покормить или поиграть",
-        "Полить цветы и увидеть бутоны","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут","Три группы фигурок без спешки"};
+        "Полить цветы и увидеть бутоны","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут","Три группы фигурок без спешки","Понять, чего хочется и что может помочь","Сделать этот момент чуть легче"};
     private final Random random=new Random();
     private int current, initial=-1;
     private String previous="";
@@ -140,7 +140,7 @@ public final class MainActivity extends QuietActivity {
             heading("Раньше становилось легче");
             button(NAMES[best],()->before(best));
         }
-        for(int n:new int[]{0,1,2,3,4,5,6,7,8,11,9,10}){
+        for(int n:new int[]{0,1,2,3,4,5,6,7,8,11,9,12,13,10}){
             if(n==0)heading("Дыхание и тело");
             if(n==5)heading("Переключить внимание");
             if(n==9)heading("Время для себя");
@@ -175,7 +175,8 @@ public final class MainActivity extends QuietActivity {
     }
     void start(int n){
         current=n;
-        if(n==11)new Triples(this).open();
+        if(n==12||n==13)new Moments(this,n==12).step(0);
+        else if(n==11)new Triples(this).open();
         else if(n==1||n==9)new Reflect(this).open(IDS[n]);
         else if(n>=5&&n<=8)new Scenes(this).open(IDS[n]);
         else new Practice(this).open(IDS[n]);
@@ -201,11 +202,16 @@ public final class MainActivity extends QuietActivity {
         page("Минута заботы",this::home);
         boolean worse=change.equals("Хуже")||(initial>=0&&after>initial);
         boolean better=change.equals("Легче")&&!worse;
-        String line=worse?"Давай остановимся. Сейчас можно обратиться к близкому человеку и попросить побыть рядом.":
+        String line=worse?"Вижу, что тебе сейчас непросто. Давай остановимся. Вспомни человека, с которым тебе спокойно и безопасно. Если можешь, позвони или напиши ему.":
             better?"Можно немного отдохнуть. Заметь, что оказалось полезным именно тебе.":
             "Изменения могут быть едва заметны. Ты можешь отдохнуть или выбрать что-то другое.";
         card(line);say(line);
-        if(worse)button("Связаться с кем-то",this::help);
+        if(worse){
+            heading("Можно сказать так");
+            card("«"+REQUEST+"»");
+            button("Связаться с кем-то",this::contact);
+            text("Если захочется ещё немного поддержки, сюда всегда можно вернуться. Можно и просто побыть рядом с близким человеком.");
+        }
         if(!better)button("Попробовать другую практику",this::choose);
         soft("Отдохнуть и вернуться на главную",this::home);
         if(better)soft("Выбрать ещё одну практику",this::choose);
@@ -226,14 +232,27 @@ public final class MainActivity extends QuietActivity {
         reminder();
     }
 
+    private static final String REQUEST="Мне сейчас тяжело, и мне нужна поддержка. Можешь позвонить мне или немного побыть со мной?";
+    private void contact(){
+        new AlertDialog.Builder(this).setTitle("Кому ты доверяешь?")
+            .setMessage("Выбери того, с кем тебе безопасно. Ты сможешь изменить текст и выбрать получателя. Приложение само ничего не отправит.")
+            .setPositiveButton("Написать",(d,id)->{
+                try{
+                    startActivity(new Intent(Intent.ACTION_SENDTO,Uri.parse("smsto:")).putExtra("sms_body",REQUEST));
+                }catch(ActivityNotFoundException e){toast("На этом устройстве нет приложения для SMS.");}
+            })
+            .setNeutralButton("Позвонить",(d,id)->dial(""))
+            .setNegativeButton("Назад",null).show();
+    }
+
     @Override void help(){
         page("Срочная помощь",this::home);
         card("Если сейчас есть опасность для тебя или другого человека, обратись в местную экстренную службу. По возможности перейди туда, где есть люди, и попроси кого-нибудь остаться рядом.");
         button("Открыть набор номера · 112",()->dial("112"));
         text("112 действует в России и ЕС. В других странах проверь местный номер экстренной помощи. Нажатие только откроет набор номера.");
         heading("Позвать близкого");
-        text("Можно сказать так: «Мне сейчас тяжело. Ты можешь побыть со мной или позвонить мне?»");
-        soft("Открыть телефон",()->dial(""));
+        text("Вспомни человека, с которым тебе спокойно и безопасно. Можно сказать так: «"+REQUEST+"»");
+        soft("Написать или позвонить",this::contact);
         soft("К практикам",this::choose);
     }
 

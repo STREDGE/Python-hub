@@ -57,16 +57,23 @@ public final class Smoke extends Instrumentation {
             screen("game menu", () -> a.before(11));
             screen("game", () -> click("Начать без оценки"));
             capture("game");
-            screen("game moves", () -> {
-                for (int i=0; i<10; i++) {
-                    Triples t=new Triples(a);
-                    t.open();
+            for (int i=0; i<10; i++) {
+                Triples t=new Triples(a);
+                screen("game board "+i,t::open);
+                screen("game moves "+i, () -> {
                     int[] move = t.firstMove();
                     check(move!=null && move.length>=2, "Unplayable starting board");
                     t.tap(move[0]); t.tap(move[1]);
                     check(t.groups()>=1, "Move did not clear a line");
-                }
-            });
+                });
+            }
+            for(int practice:new int[]{12,13}){
+                screen("four-step start", () -> a.start(practice));
+                for(int i=1;i<4;i++)screen("four-step "+i, () -> click("Дальше"));
+                screen("four-step end", () -> click("Как я сейчас?"));
+                screen("no change", () -> click("Без изменений"));
+                screen("another practice", () -> click("Попробовать другую практику"));
+            }
             screen("rating", () -> {
                 a.page("Проверка", a::home);
                 int[] value = {-1};
@@ -195,12 +202,20 @@ public final class Smoke extends Instrumentation {
         ui(() -> {
             transition.run();
             View decor = a.getWindow().getDecorView();
-            decor.postOnAnimation(() -> decor.postOnAnimation(rendered::countDown));
+            a.box.postOnAnimation(() -> {
+                if(a.box.isLaidOut() && a.box.getWidth()>0) rendered.countDown();
+                else a.box.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
+                    @Override public void onLayoutChange(View view, int l,int t,int r,int b,int x,int y,int z,int w){
+                        if(r>l&&b>t){ view.removeOnLayoutChangeListener(this); rendered.countDown(); }
+                    }
+                });
+            });
+            decor.requestLayout();
         });
         check(rendered.await(10, TimeUnit.SECONDS), "No layout frame");
         waitForIdleSync();
         ui(() -> check(a.box.getChildCount() > 0 && a.box.getWidth() > 0 && a.box.getHeight() > 0,
-                "Empty page"));
+                "Empty page "+a.box.getChildCount()+" / "+a.box.getWidth()+" x "+a.box.getHeight()));
     }
 
     private static void check(boolean ok, String message) {
