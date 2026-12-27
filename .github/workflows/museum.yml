@@ -1,47 +1,37 @@
-name: Review sunlit paintings
+name: Source museum reproduction
 on:
   push:
     branches: [main]
     paths: ['.github/workflows/museum.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   museum:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
       - run: python3 -m pip install -q pillow==11.3.0
-      - name: Check paintings, attribution and usable resolution
+      - name: Store verified reproductions
         run: |
           python3 -u - <<'PY'
-          import urllib.request as req, re, html, io, base64, hashlib
-          from PIL import Image
-          def get(url):
-              return req.urlopen(req.Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=15).read(24000000)
-          def fetch(src, name):
-              print('WORK', name, src)
-              for host in ['upload','thumb']:
-                url='https://'+host+'.wikimedia.org/wikipedia/commons/thumb/'+src+'/1280px-'+src.split('/')[-1]
-                try:
-                  raw=get(url);im=Image.open(io.BytesIO(raw));print(url, im.size,hashlib.sha256(raw).hexdigest())
-                  import colorsys,collections
-                  patch=im.convert('RGB').resize((90,75))
-                  def classifier(rgb):
-                      h,s,v=colorsys.rgb_to_hsv(*(i/255 for i in rgb))
-                      if s<.16:return "white" if v>.77 else "grey"
-                      if v<.23:return "dark"
-                      return next(clr for stop,clr in [(17,'red'),(39,'orange'),(68,'yellow'),(170,'green'),(196,'aqua'),(253,'blue'),(326,'violet'),(360,'red')] if h*360<stop)
-                  print('PAL',name,collections.Counter(classifier(col) for col in patch.getdata()).most_common())
-                  im.thumbnail((405,390))
-                  small=io.BytesIO();im.save(small,format='JPEG',quality=56)
-                  print('PREVIEW_'+name+'='+base64.b64encode(small.getvalue()).decode())
-                  return
-                except Exception as e: print(e)
-          for article, name in [["Farmhouse_in_Provence","farm"],["The_Harvest_(Van_Gogh)","summer"],["The_Yellow_House","house"],["Flowering_Orchards","bloom"],["Fishing_Boats_on_the_Beach_at_Saintes-Maries","shore"],["Saintes-Maries_(Van_Gogh_series)","boats"],["Van_Gogh%27s_Chair","chair"],["View_of_Arles,_Flowering_Orchards","arles"],["The_Olive_Trees","olives"]]:
-              try:
-                  page=get('https://en.wikipedia.org/wiki/'+article).decode()
-                  photos=re.findall(r'<img[^>]+src="[^"]*?commons/thumb/([^/]+/[^/]+/[^/"]+\.jpg)/',page, re.I)
-                  print(photos[:3])
-                  fetch(photos[0],name)
-              except Exception as error: print(error)
+          from urllib.request import urlopen,Request
+          from pathlib import Path
+          import hashlib,io,colorsys
+          from PIL import Image,ImageStat
+          target=Path('app/src/main/assets')
+          target.mkdir(exist_ok=True,parents=True)
+          for name,url,sha in [('park','https://upload.wikimedia.org/wikipedia/commons/thumb/7/7d/A_Sunday_on_La_Grande_Jatte%2C_Georges_Seurat%2C_1884.jpg/1280px-A_Sunday_on_La_Grande_Jatte%2C_Georges_Seurat%2C_1884.jpg','131ac8fcd2bfb74a7c189c7956ebaef4295e22d3efdcfed7e950ad7fccaf31db'),('piano','https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Auguste_Renoir_-_Young_Girls_at_the_Piano_-_Google_Art_Project.jpg/1280px-Auguste_Renoir_-_Young_Girls_at_the_Piano_-_Google_Art_Project.jpg','6a0febedfd57f4166e15ee1a32f94ab3eb396089670a6566e6e08e0cbed3b48f'),('irises','https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Irises-Vincent_van_Gogh.jpg/1280px-Irises-Vincent_van_Gogh.jpg','c96730a3467a604d225121857af27fe910dff4a63dc8556e23bb7afc3e04960b'),('bridge','https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Vincent_Van_Gogh_0014.jpg/1280px-Vincent_Van_Gogh_0014.jpg','90d1429298e292b4061695cd819e123378494b4e61ce7c132a924aa882e98872'),('farm','https://upload.wikimedia.org/wikipedia/commons/thumb/0/06/Farmhouse_in_Provence%2C_1888%2C_Vincent_van_Gogh%2C_NGA.jpg/1280px-Farmhouse_in_Provence%2C_1888%2C_Vincent_van_Gogh%2C_NGA.jpg','0687931f0c5006585974010da82064cd4551defa37aa09d67a7479f4157a9a04')]:
+              with urlopen(Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=30) as f:
+                  raw=f.read(12000000)
+              assert hashlib.sha256(raw).hexdigest()==sha
+              (target/(name+'.jpg')).write_bytes(raw)
           PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/*.jpg
+          git commit -m "art: bundle five more public-domain paintings for rotating exercises"
+          git pull --rebase origin main
+          git push origin HEAD:main
