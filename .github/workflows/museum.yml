@@ -1,47 +1,38 @@
-name: Review sunlit paintings
+name: Source museum reproduction
 on:
   push:
     branches: [main]
     paths: ['.github/workflows/museum.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   museum:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
       - run: python3 -m pip install -q pillow==11.3.0
-      - name: Check paintings, attribution and usable resolution
+      - name: Store verified reproductions
         run: |
           python3 -u - <<'PY'
-          import urllib.request as req, re, html, io, base64, hashlib
-          from PIL import Image
-          def get(url):
-              return req.urlopen(req.Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=15).read(24000000)
-          def fetch(src, name):
-              print('WORK', name, src)
-              for host in ['upload','thumb']:
-                url='https://'+host+'.wikimedia.org/wikipedia/commons/thumb/'+src+'/1280px-'+src.split('/')[-1]
-                try:
-                  raw=get(url);im=Image.open(io.BytesIO(raw));print(url, im.size,hashlib.sha256(raw).hexdigest())
-                  import colorsys,collections
-                  patch=im.convert('RGB').resize((90,75))
-                  def classifier(rgb):
-                      h,s,v=colorsys.rgb_to_hsv(*(i/255 for i in rgb))
-                      if s<.16:return "white" if v>.77 else "grey"
-                      if v<.23:return "dark"
-                      return next(clr for stop,clr in [(17,'red'),(39,'orange'),(68,'yellow'),(170,'green'),(196,'aqua'),(253,'blue'),(326,'violet'),(360,'red')] if h*360<stop)
-                  print('PAL',name,collections.Counter(classifier(col) for col in patch.getdata()).most_common())
-                  im.thumbnail((405,390))
-                  small=io.BytesIO();im.save(small,format='JPEG',quality=56)
-                  print('PREVIEW_'+name+'='+base64.b64encode(small.getvalue()).decode())
-                  return
-                except Exception as e: print(e)
-          for article, name in [["Wheat_Field_with_Cypresses","wheat"],["Poppies_(Monet)","poppies"],["Woman_with_a_Parasol_–_Madame_Monet_and_Her_Son","sun"],["The_Red_Vineyard","vineyard"],["The_Sower_(Van_Gogh)","sower"],["Irises_(painting)","irises"],["The_Pink_Orchard","orchard"],["Langlois_Bridge_at_Arles","bridge"],["The_Siesta_(Van_Gogh)","noon"],["The_Seine_at_Asnières","river"]]:
-              try:
-                  page=get('https://en.wikipedia.org/wiki/'+article).decode()
-                  photos=re.findall(r'<img[^>]+src="[^"]*?commons/thumb/([^/]+/[^/]+/[^/"]+\.jpg)/',page, re.I)
-                  print(photos[:3])
-                  fetch(photos[0],name)
-              except Exception as error: print(error)
+          from urllib.request import urlopen,Request
+          from pathlib import Path
+          import hashlib,io,colorsys
+          from PIL import Image,ImageStat
+          target=Path('app/src/main/assets')
+          target.mkdir(exist_ok=True,parents=True)
+          for name,url,sha in [('vineyard','https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Vincent_van_Gogh_-_Red_Vineyard_at_Arles_%281888%29.jpg/1280px-Vincent_van_Gogh_-_Red_Vineyard_at_Arles_%281888%29.jpg','fe0bb4900f23042548b785ea7305e76d8fc910f44682f5117c8ff8df823f28bc'),('wheat','https://upload.wikimedia.org/wikipedia/commons/thumb/c/ce/Wheat-Field-with-Cypresses-%281889%29-Vincent-van-Gogh-Met.jpg/1280px-Wheat-Field-with-Cypresses-%281889%29-Vincent-van-Gogh-Met.jpg','cf267dd98365ab89c3683c68ad042cf5ca9d3d221a0416d40927316064c2c739')]:
+              with urlopen(Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=30) as f:
+                  raw=f.read(12000000)
+              assert hashlib.sha256(raw).hexdigest()==sha
+              (target/(name+'.jpg')).write_bytes(raw)
           PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/{vineyard,wheat}.jpg
+          git rm app/src/main/assets/bedroom.jpg
+          git commit -m "art: bundle two sunlit Van Gogh landscapes for adaptive colour search"
+          git pull --rebase origin main
+          git push origin HEAD:main
