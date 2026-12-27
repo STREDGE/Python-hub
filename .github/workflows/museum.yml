@@ -4,36 +4,31 @@ on:
     branches: [main]
     paths: ['.github/workflows/museum.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   museum:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: python3 -m pip install -q pillow==11.3.0
-      - name: Check paintings, attribution and usable resolution
+      - name: Store verified reproductions
         run: |
           python3 -u - <<'PY'
-          import urllib.request as req, re, html, io, base64, hashlib
-          from PIL import Image
-          def get(url):
-              return req.urlopen(req.Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=15).read(24000000)
-          def fetch(src, name):
-              print(src)
-              for host in ['upload','thumb']:
-                url='https://'+host+'.wikimedia.org/wikipedia/commons/thumb/'+src+'/1280px-'+src.split('/')[-1]
-                try:
-                  raw=get(url);im=Image.open(io.BytesIO(raw));print(url, im.size,hashlib.sha256(raw).hexdigest())
-                  im.thumbnail((570,680))
-                  small=io.BytesIO();im.save(small,format='JPEG',quality=78)
-                  print('PREVIEW_'+name+'='+base64.b64encode(small.getvalue()).decode())
-                  return
-                except Exception as e: print(e)
-          for article, name in [('The_Milkmaid_(Vermeer)','milk'),('The_Ambassadors_(Holbein)','globe'),('The_Hunters_in_the_Snow','snow')]:
-              try:
-                  page=get('https://en.wikipedia.org/wiki/'+article).decode()
-                  photos=re.findall(r'<img[^>]+src="[^"]*?commons/thumb/([^/]+/[^/]+/[^/"]+\.jpg)/',page, re.I)
-                  print(photos[:3])
-                  fetch(photos[0],name)
-              except Exception as error: print(error)
+          from urllib.request import urlopen,Request
+          from pathlib import Path
+          import hashlib,io,colorsys
+          from PIL import Image,ImageStat
+          target=Path('app/src/main/assets')
+          target.mkdir(exist_ok=True,parents=True)
+          for name,url,sha in [('globe','https://upload.wikimedia.org/wikipedia/commons/thumb/8/88/Hans_Holbein_the_Younger_-_The_Ambassadors_-_Google_Art_Project.jpg/1280px-Hans_Holbein_the_Younger_-_The_Ambassadors_-_Google_Art_Project.jpg','d847297b05bcb853ee809aff608197bd6c36171dada804941a236af32045ec63'),('snow','https://upload.wikimedia.org/wikipedia/commons/thumb/d/d8/Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_%28Winter%29_-_Google_Art_Project.jpg/1280px-Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_%28Winter%29_-_Google_Art_Project.jpg','4bacca0934ad71b0456b37d653e00841fde1c73668032244caffdcb9c52b90b4')]:
+              with urlopen(Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=30) as f:
+                  raw=f.read(12000000)
+              assert hashlib.sha256(raw).hexdigest()==sha
+              (target/(name+'.jpg')).write_bytes(raw)
           PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/{globe,snow}.jpg
+          git commit -m "art: bundle Holbein and Bruegel in the offline gallery"
+          git push origin HEAD:main
