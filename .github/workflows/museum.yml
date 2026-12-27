@@ -1,39 +1,38 @@
-name: Review sunlit paintings
+name: Source museum reproduction
 on:
   push:
     branches: [main]
     paths: ['.github/workflows/museum.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   museum:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
       - run: python3 -m pip install -q pillow==11.3.0
-      - name: Check paintings, attribution and usable resolution
+      - name: Store verified reproductions
         run: |
           python3 -u - <<'PY'
-          import urllib.request as req, re, html, io, base64, hashlib
-          from PIL import Image
-          def get(url):
-              return req.urlopen(req.Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=15).read(24000000)
-          def fetch(src, name):
-              print('WORK', name, src)
-              for host in ['upload','thumb']:
-                url='https://'+host+'.wikimedia.org/wikipedia/commons/thumb/'+src+'/1280px-'+src.split('/')[-1]
-                try:
-                  raw=get(url);im=Image.open(io.BytesIO(raw));print(url, im.size,hashlib.sha256(raw).hexdigest())
-                  im.thumbnail((500,500))
-                  small=io.BytesIO();im.save(small,format='JPEG',quality=66)
-                  print('PREVIEW_'+name+'='+base64.b64encode(small.getvalue()).decode())
-                  return
-                except Exception as e: print(e)
-          for article, name in [["Garden_at_Sainte-Adresse","sea"],["Two_Sisters_(On_the_Terrace)","sisters"],["Girl_with_Peaches","peach"],["A_Sunday_Afternoon_on_the_Island_of_La_Grande_Jatte","park"],["Girls_at_the_Piano","piano"],["The_Luncheon_(Monet)","lunch"],["Children_Playing_on_the_Beach","sand"]]:
-              try:
-                  page=get('https://en.wikipedia.org/wiki/'+article).decode()
-                  photos=re.findall(r'<img[^>]+src="[^"]*?commons/thumb/([^/]+/[^/]+/[^/"]+\.jpg)/',page, re.I)
-                  print(photos[:3])
-                  fetch(photos[0],name)
-              except Exception as error: print(error)
+          from urllib.request import urlopen,Request
+          from pathlib import Path
+          import hashlib,io,colorsys
+          from PIL import Image,ImageStat
+          target=Path('app/src/main/assets')
+          target.mkdir(exist_ok=True,parents=True)
+          for name,url,sha in [('sea','https://upload.wikimedia.org/wikipedia/commons/thumb/a/a0/Claude_Monet_-_Jardin_%C3%A0_Sainte-Adresse.jpg/1280px-Claude_Monet_-_Jardin_%C3%A0_Sainte-Adresse.jpg','11b698dafab0403116e1e9b4b892a7a3352860843b53e07cb2fbe0944b77dd12'),('sisters','https://upload.wikimedia.org/wikipedia/commons/thumb/f/f6/Two_Sisters_%28On_the_Terrace%29.jpg/1280px-Two_Sisters_%28On_the_Terrace%29.jpg','9904279a65a1a1cd431a6613409ac621b5c08f1d86157594eb8a8049d1853a93'),('peach','https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/Walentin_Alexandrowitsch_Serow_Girl_with_Peaches.jpg/1280px-Walentin_Alexandrowitsch_Serow_Girl_with_Peaches.jpg','e6885566cc443b34e24d03c1bb826e18098946d75041898d07643a94323ddd34')]:
+              with urlopen(Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=30) as f:
+                  raw=f.read(12000000)
+              assert hashlib.sha256(raw).hexdigest()==sha
+              (target/(name+'.jpg')).write_bytes(raw)
           PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/{sea,sisters,peach}.jpg
+          git rm app/src/main/assets/{arnolfini,globe,snow}.jpg
+          git commit -m "art: replace dark scenes with Renoir, Monet and Serov in Find Me"
+          git pull --rebase origin main
+          git push origin HEAD:main
