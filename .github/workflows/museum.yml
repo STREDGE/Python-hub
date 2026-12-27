@@ -1,37 +1,29 @@
-name: Source museum reproduction
+name: Check museum reproductions
 on:
   push:
-    branches: [main]
-    paths: ['.github/workflows/museum.yml']
+    paths: ['app/src/main/assets/**', '.github/workflows/museum.yml', 'ART.md']
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
-  museum:
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 0
-      - run: python3 -m pip install -q pillow==11.3.0
-      - name: Store verified reproductions
+          persist-credentials: false
+      - name: Check offline gallery
         run: |
-          python3 -u - <<'PY'
-          from urllib.request import urlopen,Request
-          from pathlib import Path
-          import hashlib,io,colorsys
-          from PIL import Image,ImageStat
-          target=Path('app/src/main/assets')
-          target.mkdir(exist_ok=True,parents=True)
-          for name,url,sha in [('park','https://upload.wikimedia.org/wikipedia/commons/thumb/7/7d/A_Sunday_on_La_Grande_Jatte%2C_Georges_Seurat%2C_1884.jpg/1280px-A_Sunday_on_La_Grande_Jatte%2C_Georges_Seurat%2C_1884.jpg','131ac8fcd2bfb74a7c189c7956ebaef4295e22d3efdcfed7e950ad7fccaf31db'),('piano','https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/Auguste_Renoir_-_Young_Girls_at_the_Piano_-_Google_Art_Project.jpg/1280px-Auguste_Renoir_-_Young_Girls_at_the_Piano_-_Google_Art_Project.jpg','6a0febedfd57f4166e15ee1a32f94ab3eb396089670a6566e6e08e0cbed3b48f'),('irises','https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Irises-Vincent_van_Gogh.jpg/1280px-Irises-Vincent_van_Gogh.jpg','c96730a3467a604d225121857af27fe910dff4a63dc8556e23bb7afc3e04960b'),('bridge','https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Vincent_Van_Gogh_0014.jpg/1280px-Vincent_Van_Gogh_0014.jpg','90d1429298e292b4061695cd819e123378494b4e61ce7c132a924aa882e98872'),('farm','https://upload.wikimedia.org/wikipedia/commons/thumb/0/06/Farmhouse_in_Provence%2C_1888%2C_Vincent_van_Gogh%2C_NGA.jpg/1280px-Farmhouse_in_Provence%2C_1888%2C_Vincent_van_Gogh%2C_NGA.jpg','0687931f0c5006585974010da82064cd4551defa37aa09d67a7479f4157a9a04')]:
-              with urlopen(Request(url,headers={'User-Agent':'TihoGallery/1.0 (https://github.com/STREDGE/Python-hub)'}),timeout=30) as f:
-                  raw=f.read(12000000)
-              assert hashlib.sha256(raw).hexdigest()==sha
-              (target/(name+'.jpg')).write_bytes(raw)
-          PY
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/src/main/assets/*.jpg
-          git commit -m "art: bundle five more public-domain paintings for rotating exercises"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          cd app/src/main/assets
+          sha256sum --check <<'HASHES'
+          9904279a65a1a1cd431a6613409ac621b5c08f1d86157594eb8a8049d1853a93  sisters.jpg
+          11b698dafab0403116e1e9b4b892a7a3352860843b53e07cb2fbe0944b77dd12  sea.jpg
+          e6885566cc443b34e24d03c1bb826e18098946d75041898d07643a94323ddd34  peach.jpg
+          131ac8fcd2bfb74a7c189c7956ebaef4295e22d3efdcfed7e950ad7fccaf31db  park.jpg
+          6a0febedfd57f4166e15ee1a32f94ab3eb396089670a6566e6e08e0cbed3b48f  piano.jpg
+          fe0bb4900f23042548b785ea7305e76d8fc910f44682f5117c8ff8df823f28bc  vineyard.jpg
+          cf267dd98365ab89c3683c68ad042cf5ca9d3d221a0416d40927316064c2c739  wheat.jpg
+          c96730a3467a604d225121857af27fe910dff4a63dc8556e23bb7afc3e04960b  irises.jpg
+          90d1429298e292b4061695cd819e123378494b4e61ce7c132a924aa882e98872  bridge.jpg
+          0687931f0c5006585974010da82064cd4551defa37aa09d67a7479f4157a9a04  farm.jpg
+          HASHES

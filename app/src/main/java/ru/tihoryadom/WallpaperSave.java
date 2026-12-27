@@ -138,7 +138,7 @@ final class WallpaperSave {
         if (a.pendingWallpaper != this) return;
         a.pendingWallpaper = null;
         if (a.isFinishing() || a.isDestroyed()) return;
-        button.setEnabled(true);
+        button.setEnabled(label == null);
         button.setText(label == null ? originalLabel : label);
         if (message != null) a.toast(message);
     }

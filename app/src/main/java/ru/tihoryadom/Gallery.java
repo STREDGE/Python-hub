@@ -13,13 +13,18 @@ import java.io.InputStream;
 
 /** Public-domain reproductions are bundled with the app. See ART.md. */
 final class Gallery {
-    private static final String[] ASSETS = {"sisters", "sea", "peach", "vineyard", "wheat"};
+    private static final String[] ASSETS = {"sisters", "sea", "peach", "park", "piano", "vineyard", "wheat", "irises", "bridge", "farm"};
     private static final String[] CAPTIONS = {
         "Пьер Огюст Ренуар · «Две сестры (На террасе)», 1881",
         "Клод Моне · «Терраса в Сент-Адресс», 1867",
         "Валентин Серов · «Девочка с персиками», 1887",
+        "Жорж Сёра · «Воскресный день на острове Гранд-Жатт», 1884–1886",
+        "Пьер Огюст Ренуар · «Девушки за фортепиано», 1892",
         "Винсент Ван Гог · «Красные виноградники в Арле», 1888",
-        "Винсент Ван Гог · «Пшеничное поле с кипарисами», 1889"
+        "Винсент Ван Гог · «Пшеничное поле с кипарисами», 1889",
+        "Винсент Ван Гог · «Ирисы», 1889",
+        "Винсент Ван Гог · «Мост Ланглуа в Арле», 1888",
+        "Винсент Ван Гог · «Ферма в Провансе», 1888"
     };
     private final MainActivity a;
     android.app.Dialog viewer;

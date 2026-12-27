@@ -27,14 +27,14 @@ adb shell getprop ro.build.version.release
 adb shell input keyevent 82
 adb install -t dist/Tiho-Ryadom.apk
 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-timeout 210 adb shell am instrument -w -r ru.tihoryadom.preview2.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt"
+timeout 270 adb shell am instrument -w -r ru.tihoryadom.preview3.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt"
 grep -v 'INSTRUMENTATION_STATUS: frame_' "$RUNNER_TEMP/result.txt" | tail -40
 if ! grep -q 'result=TIHO_OK' "$RUNNER_TEMP/result.txt"; then
     adb logcat -d -b crash | tail -100
     exit 1
 fi
 python3 -m pip install -q pillow==11.3.0
-for name in home dog garden game colors portrait ambassadors winter digits outcomes calendar pause; do
+for name in home dog care garden game vineyard wheat irises bridge farm sisters sea peach park piano zoom digits praise outcomes calendar pause clarity wallpaper preview branch; do
     sed -n "s/^INSTRUMENTATION_STATUS: frame_$name=//p" "$RUNNER_TEMP/result.txt" | tr -d '\r\n' | base64 -d > "dist/$name.png"
     test -s "dist/$name.png"
     # Only the clean test installation with synthetic example data.
@@ -42,9 +42,9 @@ for name in home dog garden game colors portrait ambassadors winter digits outco
 import sys, base64, io
 from PIL import Image
 img = Image.open("dist/" + sys.argv[1] + ".png").convert('RGB')
-img.thumbnail((274,575))
+img.thumbnail((202,445))
 out = io.BytesIO()
-img.save(out, format="JPEG", quality=62)
+img.save(out, format="JPEG", quality=48)
 print("PREVIEW_" + sys.argv[1] + "=" + base64.b64encode(out.getvalue()).decode())
 PY
 done

@@ -50,19 +50,35 @@ public final class Smoke extends Instrumentation {
             capture("home");
             screen("dog", () -> a.start(7));
             capture("dog");
+            for(int visit=1;visit<=5;visit++){
+                int look=visit%5;
+                screen("puppy visit "+visit,()->{
+                    new Scenes(a).open("dog");
+                    check(a.read("dog.look.v1").equals(""+look),"Puppy rotation");
+                });
+            }
             screen("garden", () -> a.start(8));
-            screen("garden care", () -> {
+            capture("care");
+            screen("choose garden tools", () -> {
                 ViewGroup plants = (ViewGroup)a.box.getChildAt(2);
-                for(int j=0;j<3;j++){
-                    plants.getChildAt(j).performClick();
-                    click("Полить");
-                    click("Удобрить");
-                    click("Протереть листья");
+                String[] tools={"Лейка","Удобрение","Салфетка"};
+                String[] names={"Роза","Пион","Ромашка"};
+                click("Лейка");click("Пион");
+                check(a.read("garden.v1").isEmpty()||a.read("garden.v1").equals("0"),"Wrong tool counted");
+                for(int p: new int[]{1,0,2})for(int step=0; step<3; step++){
+                    click(tools[(p+step)%3]);
+                    if(step==1)plants.getChildAt(p).performClick();
+                    else click(names[p]);
                 }
                 check(a.read("garden.v1").equals("511"),"Some care steps were missed");
             });
             screen("garden restored", () -> new Scenes(a).open("garden"));
             capture("garden");
+            screen("new plants",()->{
+                click("Посадить новые цветы");
+                click("Удобрение");click("Роза");
+                check(a.read("garden.v1").equals("2"),"Garden did not change");
+            });
             museum();
             digitSearch();
             screen("menu", a::choose);
@@ -109,15 +125,17 @@ public final class Smoke extends Instrumentation {
             for (int i=0; i<10; i++) {
                 Triples t=new Triples(a);
                 screen("game board "+i,t::open);
+                int theme=(i+2)%5;
                 screen("game moves "+i, () -> {
+                    check(a.read("triples.theme.next").equals(""+theme),"Board theme did not rotate");
                     int[] move = t.firstMove();
                     check(move!=null && move.length>=2, "Unplayable starting board");
                     t.tap(move[0]); t.tap(move[1]);
-                    check(t.groups()>=1, "Move did not clear a line");
-                    for(int j=1;j<6 && t.groups()<6;j++){
+                    check(t.groups()>=1 && t.groups()<9, "Move did not clear a line");
+                    for(int j=1;j<9 && t.groups()<9;j++){
                         move=t.firstMove();check(move!=null,"Board stuck");t.tap(move[0]);t.tap(move[1]);
                     }
-                    check(t.groups()==6 && t.firstMove()==null, "Six lines required");
+                    check(t.groups()==9 && t.firstMove()==null, "Nine lines required");
                 });
             }
             for(int practice:new int[]{12,13}){
@@ -127,6 +145,24 @@ public final class Smoke extends Instrumentation {
                 screen("no change", () -> click("Без изменений"));
                 screen("another practice", () -> click("Попробовать другую практику"));
             }
+            screen("needs", ()->{a.start(12);click("Дальше");click("Дальше");});
+            String[] needs={"Контакта","Отдыха","Личного пространства","Ясности"};
+            String[] action={"Предложить вместе выпить чаю","Прилечь на пять минут в тишине",
+                "Перейти в тихое место, где можно побыть наедине","Разделить то, что точно известно, и мои предположения"};
+            for (int k=0;k<needs.length;k++){
+                int j=k;
+                screen("need "+j,()->{
+                    click(needs[j]);
+                    if(j>0)check(find(a.box,action[j-1])==null,"Unrelated advice");
+                    check(find(a.box,action[j])!=null,"Missing relevant action");
+                });
+                if(k==3)capture("clarity");
+                screen("select and return "+j,()->{click(action[j]);a.onBackPressed();});
+            }
+            screen("skip need",()->{
+                click("Пропустить шаг");
+                check(find(a.box,action[3])==null,"Old advice on skip");
+            });
             screen("rating", () -> {
                 a.page("Проверка", a::home);
                 int[] value = {-1};
@@ -190,9 +226,10 @@ public final class Smoke extends Instrumentation {
             screen("collection",()->click("Выбрать тёплые слова"));
             screen("keep words",()->{
                 int before=a.entries().length();
-                click("♡  Как хорошо, что ты есть.");
+                check(a.box.findViewWithTag("favourite-Как хорошо, что ты есть.").performClick(),"No heart");
                 check(a.entries().length()==before+1,"Did not save a warm phrase");
             });
+            wallpaper();
             screen("joy list", journal::joy);
             screen("therapy", journal::therapy);
             screen("start flow", () -> a.before(0));
@@ -206,7 +243,7 @@ public final class Smoke extends Instrumentation {
             capture("pause");
             awaitText("Выдох",4500);
             screen("after", () -> click("Завершить"));
-            screen("worse", () -> { click("8"); click("Хуже"); });
+            screen("worse", () -> { check(a.box.findViewWithTag("praise")!=null,"Missing kind words");click("8"); click("Хуже"); });
             screen("save", () -> {
                 check(a.entries().length()==length[0],"No automatic history");
                 JSONObject record=a.entries().getJSONObject(length[0]-1);
@@ -237,45 +274,87 @@ public final class Smoke extends Instrumentation {
         }
     }
 
-    private void museum() throws Throwable {
-        Gallery colors = new Gallery(a,true);
-        screen("open colors",colors::open);
-        capture("colors");
-        screen("color hit testing",()->{
-            check(colors.view.getWidth()>0, "No painting");
-            artTap(colors.view,319f/570,180f/445);
-            check(colors.shades.count[0]==1,"Red quilt");
-            artTap(colors.view,319f/570,180f/445);
-            check(colors.shades.remaining()==14,"Duplicate counted");
-            for (int i=0; i<5; i++) {
-                int left=Shades.GOAL[i]-colors.shades.count[i];
-                for(int j=0;j<left;j++){
-                    int before=colors.shades.remaining();
-                    colors.hint();
-                    check(colors.view.performClick() && colors.shades.remaining()==before-1,"Unreachable hue "+i+" at "+j);
-                }
-                check(colors.shades.count[i]==Shades.GOAL[i],"Missing hue "+i);
-            }
-            check(colors.shades.remaining()==0, "Color set incomplete");
+    private void singleTap(ArtView view, float x, float y) throws Throwable {
+        CountDownLatch delay=new CountDownLatch(1);
+        ui(()->{
+            artTap(view,x,y);
+            view.postDelayed(delay::countDown,android.view.ViewConfiguration.getDoubleTapTimeout()+45L);
         });
-        String[] scenes={"portrait","ambassadors","winter"};
-        for (int i=0;i<4;i++) {
-            int which=i%3;
+        check(delay.await(4,TimeUnit.SECONDS),"No tap callback");
+        waitForIdleSync();
+    }
+
+    private void museum() throws Throwable {
+        String[] palettes={"vineyard","wheat","irises","bridge","farm"};
+        for(int p=0;p<palettes.length;p++){
+            Gallery colors = new Gallery(a,true);
+            screen("open colors "+p,colors::open);
+            check(colors.painting==Details.SETS.length+p,"Colour artwork rotation");
+            capture(palettes[p]);
+            float[] point=colors.shades.hint(0);
+            check(point!=null,"No dominant shade");
+            singleTap(colors.view,point[0],point[1]);
+            check(colors.shades.count[0]==1,"Dominant hue");
+            singleTap(colors.view,point[0],point[1]);
+            screen("color hit testing "+p,()->{
+                check(colors.shades.remaining()==14,"Duplicate counted");
+                for (int i=0; i<5; i++) {
+                    if(i>0)check(colors.shades.coverage(i)<=colors.shades.coverage(i-1),"Palette order");
+                    check(colors.shades.coverage(i)>70,"Colour too rare to tap");
+                    int left=Shades.GOAL[i]-colors.shades.count[i];
+                    for(int j=0;j<left;j++){
+                        int before=colors.shades.remaining();
+                        colors.hint();
+                        check(colors.view.performClick() && colors.shades.remaining()==before-1,"Unreachable hue "+i+" at "+j);
+                    }
+                    check(colors.shades.count[i]==Shades.GOAL[i],"Missing hue "+i);
+                }
+                check(colors.shades.remaining()==0, "Color set incomplete");
+            });
+        }
+        Gallery restart=new Gallery(a,true);
+        screen("new palette cycle",restart::open);
+        check(restart.painting==Details.SETS.length,"Palette cycle did not restart");
+        String[] scenes={"sisters","sea","peach","park","piano"};
+        for (int i=0;i<=Details.SETS.length;i++) {
+            int which=i%Details.SETS.length;
             Gallery search=new Gallery(a,false);
             screen("next painting "+which,search::open);
             check(search.painting==which,"Painting rotation");
-            if(i<3) capture(scenes[i]);
-            screen("details "+which,()->{
-                artTap(search.view,.55f,.52f);
-                check(search.step==0,"Miss counted");
-                for(Details d:Details.SETS[which]){
-                    int before=search.step;
-                    search.hint();
-                    search.hint();
-                    artTap(search.view,d.x,d.y);
-                    check(search.step==before+1, "Zoomed target "+d.name);
-                }
+            if(i==Details.SETS.length)break;
+            capture(scenes[i]);
+            singleTap(search.view,.55f,.52f);
+            check(search.step==0,"Miss counted");
+            screen("double tap",()->{
+                artTap(search.view,.5f,.5f);artTap(search.view,.5f,.5f);
+                check(search.view.zoomLevel()==2f && search.step==0,"Double tap failed");
+                artTap(search.view,.5f,.5f);artTap(search.view,.5f,.5f);
+                check(search.view.zoomLevel()==1f && search.step==0,"Double tap reset failed");
+                click("Увеличить");
             });
+            ui(()->{
+                check(search.viewer.isShowing() && search.view.zoomLevel()==2f,"Fullscreen zoom");
+                check((search.viewer.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE)!=0,"Secure picture");
+                View root=search.view.getRootView();
+                find(root,"+").performClick();
+                check(search.view.zoomLevel()==4f,"Magnification");
+                find(root,"−").performClick();
+                check(search.view.zoomLevel()==2f,"Reduction");
+                find(root,"Целиком").performClick();
+                check(search.view.zoomLevel()==1f,"Reset");
+            });
+            for(Details d:Details.SETS[which]){
+                int before=search.step;
+                screen("show detail "+d.name,()->{search.hint();search.hint();});
+                if(which==0 && before==0)capture("zoom",search.view.getRootView());
+                singleTap(search.view,d.x,d.y);
+                check(search.step==before+1, "Zoomed target "+d.name);
+                if(before==0) {
+                    ui(()->find(search.view.getRootView(),"Закрыть").performClick());
+                    waitForIdleSync();
+                    screen("return to painting",()->check(search.view.getParent()==a.box && search.step==1,"Lost painting"));
+                }
+            }
         }
     }
 
@@ -295,13 +374,75 @@ public final class Smoke extends Instrumentation {
             click("Показать цифру");
             next.tap(previous);
             check(next.found(),"Target missed");
+            check(a.box.findViewWithTag("success")!=null,"Missing praise");
+        });
+        capture("praise");
+        screen("new digit",()->{
+            int last=next.target(), previous=next.position();
             click("Ещё одна сетка");
             check(!next.found() && next.target()!=last && next.position()!=previous,"No new grid");
         });
         screen("persist digit",()->{
             String saved = new Vault(a).read("digitsLast");
             check(saved.equals(next.target()+":"+next.position()),"Last grid not saved");
+            a.save("digitsBag","");
+            int last=next.target(), prior=next.position();
+            for(int round=0;round<2;round++){
+                boolean[] seen=new boolean[10];
+                for(int visit=0;visit<9;visit++){
+                    Digits grid=new Digits(a);
+                    grid.open();
+                    check(!seen[grid.target()] && grid.target()!=last && grid.position()!=prior,"Repeated digit or position");
+                    seen[grid.target()]=true;
+                    last=grid.target();
+                    prior=grid.position();
+                }
+            }
         });
+    }
+
+    private void wallpaper() throws Throwable {
+        screen("open phrase",()->click("Как хорошо, что ты есть."));
+        awaitWallpaper("Луг","wallpaper");
+        capture("preview");
+        screen("export",()->click("Сохранить в галерею"));
+        awaitText("Сохранено в галерею",20000);
+        android.net.Uri photos=android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+        try(android.database.Cursor data=a.getContentResolver().query(photos,
+                new String[]{"_id","_size"},"_display_name LIKE ? AND is_pending=0",
+                new String[]{"Tiho-%.png"},null)){
+            check(data!=null && data.moveToFirst() && data.getLong(1)>0,"PNG missing from gallery");
+            android.net.Uri saved=android.content.ContentUris.withAppendedId(photos,data.getLong(0));
+            try(java.io.InputStream in=a.getContentResolver().openInputStream(saved)){
+                android.graphics.BitmapFactory.Options meta=new android.graphics.BitmapFactory.Options();
+                meta.inJustDecodeBounds=true;
+                android.graphics.BitmapFactory.decodeStream(in,null,meta);
+                check(meta.outWidth==1080 && meta.outHeight==2340 && "image/png".equals(meta.outMimeType),"Export size or format");
+            }
+        }
+        screen("second background",()->click("Веточка"));
+        awaitWallpaper("Веточка","branch");
+        screen("back to phrases",()->{
+            a.onBackPressed();
+            check(find(a.box,"Как хорошо, что ты есть.")!=null,"Missing previous page");
+        });
+    }
+
+    private void awaitWallpaper(String title,String image) throws Throwable {
+        long until=android.os.SystemClock.uptimeMillis()+16000L;
+        Bitmap[] result={null};
+        while(result[0]==null && android.os.SystemClock.uptimeMillis()<until){
+            ui(()->{
+                android.widget.ImageView picture=a.box.findViewWithTag("wallpaper");
+                if(picture==null || !picture.getContentDescription().toString().startsWith(title))return;
+                Bitmap current=((android.graphics.drawable.BitmapDrawable)picture.getDrawable()).getBitmap();
+                check(current.getWidth()==1080 && current.getHeight()==2340,"Invalid wallpaper");
+                result[0]=current.copy(Bitmap.Config.ARGB_8888,false);
+            });
+            if(result[0]==null)android.os.SystemClock.sleep(120);
+        }
+        check(result[0]!=null,"No rendered wallpaper "+title);
+        writeImage(image,result[0]);
     }
 
     private void awaitText(String label, long timeout) throws Throwable {
@@ -335,15 +476,20 @@ public final class Smoke extends Instrumentation {
         check(new Vault(a).read("entries").equals(entries.toString()), "Journal reopen failed");
     }
 
-    private void capture(String name) throws Throwable {
+    private void capture(String name) throws Throwable {capture(name,null);}
+    private void capture(String name, View root) throws Throwable {
         Bitmap[] frame = new Bitmap[1];
         ui(() -> {
-            View decor = a.getWindow().getDecorView();
+            View decor = root==null ? a.getWindow().getDecorView() : root;
             frame[0] = Bitmap.createBitmap(decor.getWidth(), decor.getHeight(), Bitmap.Config.ARGB_8888);
             decor.draw(new Canvas(frame[0]));
         });
+        writeImage(name,frame[0]);
+    }
+
+    private void writeImage(String name, Bitmap bitmap) throws Exception {
         try (ByteArrayOutputStream stream = new ByteArrayOutputStream()) {
-            check(frame[0].compress(Bitmap.CompressFormat.PNG, 100, stream), "Image write failed");
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream), "Image write failed");
             String encoded = android.util.Base64.encodeToString(stream.toByteArray(),android.util.Base64.NO_WRAP);
             for(int offset=0;offset<encoded.length();offset+=4096){
                 Bundle image=new Bundle();
@@ -351,7 +497,7 @@ public final class Smoke extends Instrumentation {
                 sendStatus(2,image);
             }
         } finally {
-            frame[0].recycle();
+            bitmap.recycle();
         }
     }
 

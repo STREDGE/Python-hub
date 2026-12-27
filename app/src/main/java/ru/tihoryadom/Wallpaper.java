@@ -18,7 +18,7 @@ import java.util.concurrent.Executors;
 /** A private preview. Only an explicit save passes the displayed bitmap to the gallery. */
 final class Wallpaper {
     private static final String[] THEMES = {"Луг", "Веточка"};
-    private static final String SAVE = "Сохранить в галерею";
+    private static final String SAVE = android.os.Build.VERSION.SDK_INT>=29 ? "Сохранить в галерею" : "Сохранить в папку";
     private static final ExecutorService RENDERER = Executors.newSingleThreadExecutor();
     private final MainActivity a;
     private final String phrase;
@@ -75,7 +75,7 @@ final class Wallpaper {
         View viewport = (View) page.getParent();
         viewport.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
             int available = r - l - page.getPaddingLeft() - page.getPaddingRight();
-            int height = Math.round((b - t) * .68f);
+            int height = Math.round((b - t) * .53f);
             int width = Math.min(available, Math.round(height * 1080f / 2340f));
             if (width > 0 && width != photo.width) {
                 photo.width = width;
@@ -87,7 +87,7 @@ final class Wallpaper {
         message = a.text("");
         message.setGravity(Gravity.CENTER);
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        a.card("После сохранения фразу увидят те, у кого есть доступ к галерее. Если включена синхронизация, изображение может попасть в облако.");
+        a.label("Сохранённое изображение будет видно в галерее. Если включена синхронизация, оно может попасть в облако.",14);
         save = a.button(SAVE, () -> savePreview());
         a.text("Чтобы поставить обои, открой изображение в галерее и выбери в меню «Установить как» → «Обои».");
     }
@@ -98,7 +98,7 @@ final class Wallpaper {
     }
 
     private void select(int index) {
-        if (displayed != null && !save.isEnabled()) {
+        if (a.pendingWallpaper != null) {
             a.toast("Подожди, пока сохранятся обои.");
             return;
         }
