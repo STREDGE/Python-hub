@@ -235,6 +235,10 @@ final class CompanionArt {
 
     private FeltFace face;
     void draw(Canvas c,int width,int height,float t,int emotion){
+        draw(c,width,height,t,emotion,false);
+    }
+
+    void draw(Canvas c,int width,int height,float t,int emotion,boolean activeHands){
         if(!available){
             trim.setColor(QuietActivity.MOSS);trim.setTextSize(width*.19f);
             trim.setTextAlign(Paint.Align.CENTER);c.drawText(NAMES[kind],width*.5f,height*.6f,trim);return;
@@ -249,8 +253,16 @@ final class CompanionArt {
         float spread=kind==3?272:kind==1?190:136;
         c.drawOval(x-spread,y-13,x+spread,y+22,trim);
         trim.setStyle(Paint.Style.STROKE);trim.setStrokeWidth(18);trim.setColor(0xfffff6dc);
-        pose(c,t,true);
-        pose(c,t,false);
+        if(kind==0 && activeHands){
+            // The prop supplies the two animated mittens. Omit the idle hand against the cheek.
+            part(c,0,0,0,0,true);
+            part(c,2,2.1f*(float)Math.sin(t),385,800,true);
+            part(c,0,0,0,0,false);
+            feltHead(c,t);
+        }else{
+            pose(c,t,true);
+            pose(c,t,false);
+        }
         if(emotion>=0 && emotion!=4){
             if(face==null)face=new FeltFace(sheet,kind);
             face.draw(c,emotion,t);

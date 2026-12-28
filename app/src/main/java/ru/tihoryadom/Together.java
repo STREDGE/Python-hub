@@ -106,7 +106,11 @@ final class Together extends View {
         if(pose.equals("tea")){x=177;nod=-3+3*cos(t);}
         if(pose.equals("hug"))nod=3*sin(t);
         c.save();c.translate(x,196+bob);c.rotate(nod);
-        c.translate(-84,-176);a.art.get(index).draw(c,168,176,t,emotion);c.restore();
+        boolean activeHands=switch(pose){
+            case "water","warm","fabric","tea","hug","write","talk"->true;
+            default->false;
+        };
+        c.translate(-84,-176);a.art.get(index).draw(c,168,176,t,emotion,activeHands);c.restore();
         switch(pose){
             case "tea" -> teaCup.draw(c,kind,x+MOUTH_X[kind],MOUTH_Y[kind],t);
             case "hug" -> comfort.blanket(c,kind,x,t);

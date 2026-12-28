@@ -61,7 +61,10 @@ public final class Smoke extends Instrumentation {
                     check(a.read("dog.look.v1").equals(""+look),"Puppy rotation");
                 });
             }
-            screen("garden", () -> a.start(8));
+            screen("garden", () -> {
+                a.start(8);
+                check(a.box.findViewWithTag("together-water")==null,"Unrelated tap scene in garden");
+            });
             capture("care");
             screen("choose garden tools", () -> {
                 ViewGroup plants = (ViewGroup)a.box.getChildAt(2);

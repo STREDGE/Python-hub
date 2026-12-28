@@ -43,7 +43,7 @@ final class Scenes {
         {0xfff5c2a8,0xfffbefd5,0xffa95e4e,0xffd98777,0xffdb9350,0xffb35d2c,0xff853c20,0xffffe0b0,0xff617b44}
     };
     private static final int[] TILT = {0,-10,8,-6,12};
-    private static final String GARDEN_INTRO = "Выбери инструмент и коснись ромашки.";
+    private static final String GARDEN_INTRO = "Выбери инструмент и цветок.";
     private static final String[] OBSERVATIONS = {
         "Посмотри, как свет ложится на белые лепестки.",
         "Заметь, как переливаются светло-розовые лепестки.",
@@ -111,7 +111,8 @@ final class Scenes {
             case "garden" -> 3;
             default -> throw new IllegalArgumentException(id);
         };
-        a.practicePage(TITLES[kind-2], a::choose,kind==2?"care":"water");
+        if(kind==2)a.practicePage(TITLES[0],a::choose,"care");
+        else a.page(TITLES[1],a::choose);
         selected = action = armed = -1;
         puppyTurns = 0;
         phase = 1;
