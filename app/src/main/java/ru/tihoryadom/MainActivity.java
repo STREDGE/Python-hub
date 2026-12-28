@@ -49,7 +49,7 @@ public final class MainActivity extends QuietActivity {
         "Зимний сад","Признать свои чувства","Маленькие шаги","Три в ряд","От эмоции к потребности","Сделать момент чуть легче","Найди цифру"};
     static final String[] DETAILS={"Ровный счёт и раскрывающийся цветок","От пяти вещей вокруг до одного вкуса",
         "Тепло, свежесть, звуки и прикосновения","Мягкое расслабление мышц","Пять движений с показом",
-        "Найти яркие цвета на простом рисунке","Отыскать детали на пяти картинах","Погладить, покормить или поиграть",
+        "Найти цвета на простом рисунке","Отыскать детали на пяти картинах","Погладить, покормить или поиграть",
         "Выбрать уход для каждого растения","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут","Собрать девять групп без спешки","Понять, чего хочется и что может помочь","Выбрать посильное действие на сейчас","Пять раз найти цифру в сетке 9 × 9"};
     WallpaperSave pendingWallpaper;
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
@@ -208,21 +208,7 @@ public final class MainActivity extends QuietActivity {
     }
 
     void choose(){
-        page("Что сейчас ближе?",this::home);
-        text("Попробуй то, на что есть силы. Любую практику можно прервать.");
-        int best=recommendation();
-        if(best>=0){
-            heading("Раньше становилось легче");
-            button(NAMES[best],()->before(best));
-        }
-        for(int n:new int[]{0,1,2,3,4,5,6,7,8,11,14,9,12,13,10}){
-            if(n==0)heading("Дыхание и тело");
-            if(n==5)heading("Переключить внимание");
-            if(n==9)heading("Время для себя");
-            row(NAMES[n],DETAILS[n],()->before(n));
-        }
-        heading("Если ничего не подошло");
-        button("Не хочу делать упражнения",()->new Everyday(this).open());
+        PracticeMenu.open(this,recommendation());
     }
 
     private int recommendation(){
@@ -244,7 +230,7 @@ public final class MainActivity extends QuietActivity {
     void before(int n){
         initial=-1;
         page(NAMES[n],this::choose);
-        heading("Перед началом");
+        text(DETAILS[n]+". Можно остановиться в любой момент.");
         text("Насколько тебе сейчас тяжело? Если не хочется выбирать балл, можно сразу начать.");
         Button go=button("Начать без оценки",()->start(n));
         scale("0 — спокойно, 10 — очень тяжело",-1,value->{initial=value;go.setText("Начать");});

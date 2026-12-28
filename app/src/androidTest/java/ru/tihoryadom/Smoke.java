@@ -50,6 +50,7 @@ public final class Smoke extends Instrumentation {
                 check(find(a.box, "Мне сейчас нехорошо") != null, "Missing main action");
             });
             capture("home");
+            menu();
             music();
             screen("dog", () -> a.start(7));
             capture("dog");
@@ -628,6 +629,72 @@ public final class Smoke extends Instrumentation {
         a=(MainActivity)startActivitySync(launch);
         waitForIdleSync();
         check(a!=previous,"Did not recreate activity");
+    }
+
+    private void menu() throws Throwable {
+        int[][] rows={{0,3,4},{5,6,14},{7,8,11},{1,2,10},{9,12,13}};
+        screen("open practices",()->click("Мне сейчас нехорошо"));
+        ui(()->{
+            check(find(a.getWindow().getDecorView(),"Срочная помощь")!=null,"Missing help");
+            check("practice-grid".equals(a.box.getTag()),"Unexpected menu");
+            int count=0,y=-1;
+            for(int[] row:rows){
+                int left=-1,top=-1;
+                for(int n:row){
+                    TextView b=a.box.findViewWithTag("practice-"+MainActivity.IDS[n]);
+                    check(b!=null && b.isFocusable() && b.isClickable() && b.getHeight()>=a.dp(48),"Missing tile "+n);
+                    check(b.getContentDescription().toString().contains(MainActivity.NAMES[n]),"Missing accessible label");
+                    check(b.getCompoundDrawables()[1]!=null,"Missing art");
+                    int[] pos=new int[2];
+                    b.getLocationInWindow(pos);
+                    if(top<0)top=pos[1];
+                    check(pos[1]==top && pos[0]>left && top>y,"Wrong tile position "+n);
+                    checkLabel(b);
+                    left=pos[0]+b.getWidth();
+                    count++;
+                }
+                y=top;
+            }
+            check(count==15,"Wrong number of practices");
+            check(a.box.getChildAt(a.box.getChildCount()-1)==find(a.box,"Не хочу делать упражнения"),"Last resort moved");
+        });
+        capture("menu");
+        screen("scroll menu",()->((android.widget.ScrollView)a.box.getParent()).scrollTo(0,a.box.getHeight()));
+        capture("choices");
+        for(int[] group:rows)for(int n:group){
+            screen("practice route "+n,()->{
+                check(a.box.findViewWithTag("practice-"+MainActivity.IDS[n]).performClick(),"Unreachable tile");
+                check(find(a.box,MainActivity.NAMES[n])!=null && find(a.box,"Начать без оценки")!=null,"Mismatched practice");
+                a.onBackPressed();
+                check("practice-grid".equals(a.box.getTag()),"Wrong destination on Back");
+            });
+        }
+        screen("narrow window and larger text",()->{
+            for(int i=0;i<a.box.getChildCount();i++){
+                if(!(a.box.getChildAt(i) instanceof PracticeMenu.Tiles))continue;
+                ViewGroup group=(ViewGroup)a.box.getChildAt(i);
+                for(int n=0;n<group.getChildCount();n++)((TextView)group.getChildAt(n)).setTextSize(21);
+                group.getLayoutParams().width=a.dp(282);
+                group.requestLayout();
+            }
+        });
+        ui(()->{
+            for(int[] row:rows)for(int n:row){
+                TextView tile=a.box.findViewWithTag("practice-"+MainActivity.IDS[n]);
+                check(tile.getWidth()>=a.dp(130) && tile.getRight()<=a.dp(282),"Large text columns");
+                checkLabel(tile);
+            }
+            check(a.entries().length()==0,"Browsing created a practice entry");
+        });
+        screen("home from menu",a::onBackPressed);
+    }
+
+    private void checkLabel(TextView b){
+        android.text.Layout text=b.getLayout();
+        int last=text.getLineCount()-1;
+        check(last>=0 && text.getLineEnd(last)==b.getText().length()
+            && text.getEllipsisCount(last)==0 && text.getHeight()+b.getCompoundPaddingTop()
+            +b.getCompoundPaddingBottom()<=b.getHeight(),"Clipped label "+b.getText());
     }
 
     private void music() throws Throwable {

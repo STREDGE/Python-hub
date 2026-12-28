@@ -61,7 +61,7 @@ with wave.open('dist/chime.wav','wb') as out:
     out.writeframes(pcm)
 PY
 python3 -m pip install -q pillow==11.3.0
-for name in companions switch home ember daisy snail dog care garden game meadow underwater toys space city colordone sisters sea peach park piano zoom digits praise five outcomes calendar pause clarity wallpaper preview branch; do
+for name in companions switch home menu choices ember daisy snail dog care garden game meadow underwater toys space city colordone sisters sea peach park piano zoom digits praise five outcomes calendar pause clarity wallpaper preview branch; do
     sed -n "s/^INSTRUMENTATION_STATUS: frame_$name=//p" "$RUNNER_TEMP/result.txt" | tr -d '\r\n' | base64 -d > "dist/$name.png"
     test -s "dist/$name.png"
     # Only the clean test installation with synthetic example data.
@@ -69,9 +69,9 @@ for name in companions switch home ember daisy snail dog care garden game meadow
 import sys, base64, io
 from PIL import Image
 img = Image.open("dist/" + sys.argv[1] + ".png").convert('RGB')
-img.thumbnail((198,431))
+img.thumbnail((414,898) if sys.argv[1] in ('menu','choices','home','wallpaper','meadow','branch') else (198,431))
 out = io.BytesIO()
-img.save(out, format="JPEG", quality=46)
+img.save(out, format="JPEG", quality=72 if img.width>200 else 46)
 print("PREVIEW_" + sys.argv[1] + "=" + base64.b64encode(out.getvalue()).decode())
 PY
 done
