@@ -241,6 +241,7 @@ public final class Smoke extends Instrumentation {
             });
             screen("statistics", () -> click("Динамика тревоги и состояния"));
             fiveDigits();
+            colorDiary();
             screen("words", journal::words);
             screen("collection",()->click("Выбрать тёплые слова"));
             screen("keep words",()->{
@@ -328,6 +329,102 @@ public final class Smoke extends Instrumentation {
         }
     }
 
+    private void colorSeries() throws Throwable {
+        int[] goals={5,4,3,2,1};
+        java.util.Random random=new java.util.Random(728);
+        for(int round=0;round<5;round++)for(int seed=0;seed<100;seed++){
+            int[] counts=new int[6];
+            for(int color:ColoringPage.layoutFor(round,random))counts[color]++;
+            check(counts[round]==goals[round] && counts[round==2?0:2]==0,"Ambiguous or missing targets");
+        }
+        String[] themes={"squares","bows","stars","flowers","butterflies"};
+        String[] next={"squares","yellow","pink","green","white"};
+        String[] names={"Красный","Жёлтый","Розовый","Зелёный","Белый"};
+        for(int p=0;p<5;p++){
+            Coloring colors=new Coloring(a);
+            screen("drawing "+p,colors::open);
+            check(colors.scene==p && colors.total==0,"Drawing rotation");
+            int expected=0;
+            for(int r=0;r<5;r++){
+                int round=r;
+                stage="colour "+p+" / "+r;
+                awaitText("Поле "+(r+1)+" из 5",5000);
+                waitForIdleSync();
+                ColoringPage page=colors.page;
+                check(page.getChildCount()==25 && names[r].equals(ColoringPage.NAMES[r]),"Wrong task");
+                java.util.List<Integer> hits=new java.util.ArrayList<>();
+                int miss=-1;
+                for(int i=0;i<25;i++){
+                    if(page.color(i)==r)hits.add(i);
+                    else miss=i;
+                }
+                check(hits.size()==goals[r] && miss>=0,"Target count");
+                if(r==0)capture(themes[p]);
+                if(p==0 && r>0)capture(next[r]);
+                int wrong=miss,base=expected;
+                screen("miss",()->colorTap(page,wrong));
+                ui(()->{
+                    check(colors.total==base && colors.tones==base,"Miss made a sound");
+                    colors.hint();
+                });
+                screen("first hit",()->colorTap(page,hits.get(0)));
+                ui(()->{
+                    check(colors.total==base+1 && colors.tones==base+1,"Correct colour missed");
+                    colorTap(page,hits.get(0));
+                });
+                waitForIdleSync();
+                ui(()->{
+                    check(colors.total==base+1 && colors.tones==base+1,"Duplicate counted");
+                    for(int i=1;i<hits.size();i++)page.getChildAt(hits.get(i)).performClick();
+                    check(colors.found==goals[round] && colors.total==base+goals[round] && colors.tones==colors.total,
+                        "Wrong score or chime count");
+                    check((a.box.findViewWithTag("success")!=null)==(round==4),"Praise timing");
+                });
+                expected+=goals[r];
+                if(r!=4){
+                    awaitText("Поле "+(r+2)+" из 5",5000);
+                    check(page!=colors.page && colors.found==0,"Board not refreshed");
+                }
+            }
+            if(p==0)capture("colordone");
+        }
+        Coloring restart=new Coloring(a);
+        screen("new drawing cycle",restart::open);
+        check(restart.scene==0,"Drawing cycle did not restart");
+        screen("muted find",()->{
+            View root=a.getWindow().getDecorView();
+            find(root,"Звук").performClick();
+            int i=0;
+            while(restart.page.color(i)!=0)i++;
+            restart.page.getChildAt(i).performClick();
+            check(restart.total==1 && restart.tones==0,"Mute failed");
+            find(root,"Без звука").performClick();
+        });
+    }
+
+    private void colorDiary() throws Throwable {
+        int[] count=new int[1];
+        screen("colour session",()->{
+            count[0]=a.entries().length();
+            a.before(5);
+            click("Начать без оценки");
+        });
+        screen("leave during board change",()->{
+            ColoringPage page=a.box.findViewWithTag("color-board");
+            for(int i=0;i<25;i++)if(page.color(i)==0)page.getChildAt(i).performClick();
+            click("Завершить упражнение");
+        });
+        android.os.SystemClock.sleep(500);
+        screen("optional colour rating",()->{
+            check(a.box.findViewWithTag("color-board")==null,"Delayed board over feedback");
+            click("Легче");
+            JSONArray data=a.entries();
+            JSONObject entry=data.getJSONObject(count[0]);
+            check(data.length()==count[0]+1 && entry.getString("name").equals("Цвета на картинке")
+                && entry.getString("change").equals("Легче"),"Colour journal record");
+        });
+    }
+
     private void museum() throws Throwable {
         short[] samples=Chime.preview();
         java.nio.ByteBuffer pcm=java.nio.ByteBuffer.allocate(samples.length*2).order(java.nio.ByteOrder.LITTLE_ENDIAN);
@@ -339,46 +436,7 @@ public final class Smoke extends Instrumentation {
             data.putString("frame_chime",encoded.substring(i,Math.min(encoded.length(),i+4096)));
             sendStatus(2,data);
         }
-        for(int fill:ColoringPage.COLORS){
-            double light=android.graphics.Color.luminance(fill);
-            check((light+.05)/(android.graphics.Color.luminance(0xff242828)+.05)>4.5, "Color label contrast");
-        }
-        String[] palettes={"meadow","underwater","toys","space","city"};
-        for(int p=0;p<palettes.length;p++){
-            Coloring colors=new Coloring(a);
-            screen("drawing "+p,colors::open);
-            check(colors.scene==p,"Drawing rotation");
-            capture(palettes[p]);
-            screen("silent miss",()->{
-                colorTap(colors.page,5);
-                check(colors.total==0 && colors.tones==0,"Incorrect colour made a sound");
-                colors.hint();
-                colorTap(colors.page,0);
-                check(colors.total==1 && colors.tones==1,"First correct touch");
-                colorTap(colors.page,0);
-                check(colors.total==1 && colors.tones==1,"Duplicate counted");
-            });
-            for(int i=1;i<15;i++){
-                int index=i;
-                screen("find object "+p+" / "+index,()->{
-                    colorTap(colors.page,index);
-                    check(colors.total==index+1 && colors.tones==index+1,"Missing object or musical response");
-                    check((a.box.findViewWithTag("success")!=null)==(index==14),"Praise timing");
-                });
-            }
-            if(p==0)capture("colordone");
-        }
-        Coloring restart=new Coloring(a);
-        screen("new drawing cycle",restart::open);
-        check(restart.scene==0,"Drawing cycle did not restart");
-        screen("change colour and mute",()->{
-            View root=a.getWindow().getDecorView();
-            find(root,"Звук").performClick();
-            click("0 / 1");
-            colorTap(restart.page,14);
-            check(restart.total==1 && restart.tones==0,"Manual colour or mute");
-            find(root,"Без звука").performClick();
-        });
+        colorSeries();
         String[] scenes={"sisters","sea","peach","park","piano"};
         for (int i=0;i<=Details.SETS.length;i++) {
             int which=i%Details.SETS.length;
