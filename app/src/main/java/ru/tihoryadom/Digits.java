@@ -108,7 +108,7 @@ final class Digits {
             digits[i] = i == position ? target : others.get(j++);
         }
 
-        a.page("Найди цифру", a::choose);
+        a.practicePage("Найди цифру", a::choose,"look");
         LinearLayout row = new LinearLayout(a);
         row.setGravity(Gravity.CENTER_VERTICAL);
         a.add(row, -2);

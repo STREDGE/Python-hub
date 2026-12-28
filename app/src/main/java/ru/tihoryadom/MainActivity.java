@@ -46,11 +46,11 @@ public final class MainActivity extends QuietActivity {
     static final String[] IDS={"breath","ground","senses","body","move","colors","find","dog","garden","validate","joy","match3","needs","moment","digits"};
     static final String[] NAMES={"Подыши со мной","Заземление 5–4–3–2–1","Почувствовать опору",
         "Отпустить напряжение","Немного движения","Цвета на картинке","Найди меня","Щенок рядом",
-        "Зимний сад","Признать свои чувства","Маленькие шаги","Три в ряд","От эмоции к потребности","Сделать момент чуть легче","Найди цифру"};
+        "Зимний сад","Мои чувства","Маленькие шаги","Три в ряд","От эмоции к потребности","Сделать момент чуть легче","Найди цифру"};
     static final String[] DETAILS={"Ровный счёт и раскрывающийся цветок","От пяти вещей вокруг до одного вкуса",
         "Тепло, свежесть, звуки и прикосновения","Мягкое расслабление мышц","Пять движений с показом",
         "Пять полей с фигурками. На каждом найди один цвет","Отыскать детали на пяти картинах","Погладить, покормить или поиграть",
-        "Выбрать уход для каждого растения","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут","Собрать девять рядов одинаковых персонажей","Понять, чего хочется и что может помочь","Выбрать посильное действие на сейчас","Пять раз найти цифру в сетке 9 × 9"};
+        "Выбрать уход для каждого растения","Выбрать чувство и, если захочется, описать его своими словами","Сделать что-то для себя за 1–5 минут","Собрать девять рядов одинаковых персонажей","Понять, чего хочется и что может помочь","Выбрать посильное действие на сейчас","Пять раз найти цифру в сетке 9 × 9"};
     WallpaperSave pendingWallpaper;
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         if(WallpaperSave.result(this,requestCode,resultCode,data))return;
@@ -228,9 +228,25 @@ public final class MainActivity extends QuietActivity {
         return best;
     }
 
+    // One header occupies one row whether the user chose a companion or not.
+    void practicePage(String title,Runnable back,String scene){
+        page(title,back);
+        if(companions.current()==null)return;
+        TextView heading=(TextView)box.getChildAt(0);
+        box.removeViewAt(0);
+        LinearLayout row=new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        heading.setTextSize(27);
+        row.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        Together buddy=new Together(this,scene);
+        buddy.setTag("together-"+scene);
+        row.addView(buddy,dp(88),dp(72));
+        box.addView(row,0,new LinearLayout.LayoutParams(-1,-2));
+    }
+
     void before(int n){
         initial=-1;
-        page(NAMES[n],this::choose);
+        practicePage(NAMES[n],this::choose,"care");
         text(DETAILS[n]+". Можно остановиться в любой момент.");
         text("Насколько тебе сейчас тяжело? Если не хочется выбирать балл, можно сразу начать.");
         Button go=button("Начать без оценки",()->start(n));

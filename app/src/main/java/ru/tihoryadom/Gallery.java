@@ -35,7 +35,7 @@ final class Gallery {
     }
 
     void open() {
-        a.page("Найди меня", a::choose);
+        a.practicePage("Найди меня", a::choose,"look");
         int length = Details.SETS.length;
         String rotation = "gallery.next";
         try { painting = Math.floorMod(Integer.parseInt(a.read(rotation)),length); }

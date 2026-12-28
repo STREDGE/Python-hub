@@ -108,7 +108,7 @@ final class Scenes {
             case "garden" -> 3;
             default -> throw new IllegalArgumentException(id);
         };
-        a.page(TITLES[kind-2], a::choose);
+        a.practicePage(TITLES[kind-2], a::choose,kind==2?"care":"water");
         selected = action = armed = -1;
         puppyTurns = 0;
         phase = 1;

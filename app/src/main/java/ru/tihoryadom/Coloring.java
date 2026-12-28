@@ -46,7 +46,10 @@ final class Coloring {
         heading.setTypeface(Typeface.SERIF);
         if(android.os.Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
         title.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        title.addView(new Motifs.Bee(a),a.dp(102),a.dp(48));
+        boolean company=a.companions.current()!=null;
+        if(company)heading.setTextSize(26);
+        title.addView(new Motifs.Bee(a),a.dp(company?70:102),a.dp(company?34:48));
+        if(company)title.addView(new Together(a,"look"),a.dp(72),a.dp(62));
         a.add(title,-2);
 
         LinearLayout card=new LinearLayout(a);

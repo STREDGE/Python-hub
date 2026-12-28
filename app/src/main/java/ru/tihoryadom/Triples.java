@@ -69,7 +69,7 @@ final class Triples {
     }
 
     void open() {
-        a.page("Три в ряд", a::choose);
+        a.practicePage("Три в ряд", a::choose, "care");
         int index;
         try {
             index = Math.floorMod(Integer.parseInt(a.read(NEXT_THEME)), THEMES.length);

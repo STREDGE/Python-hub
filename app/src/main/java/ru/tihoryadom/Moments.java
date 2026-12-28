@@ -1,6 +1,9 @@
 package ru.tihoryadom;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.widget.*;
 import org.json.*;
 
@@ -10,12 +13,71 @@ final class Moments {
     private final String[] answers={"","","",""};
     private final String[] prompts, tips;
     private final String title;
-    private static final String[][] CHOICES={
-        {"Немного тишины","Тепло","Контакт с кем-то","Передышка"},
-        {"Приготовить чай","Включить любимую песню","Дать себе отдохнуть","Поговорить с близким"},
-        {"Взять чашку","Найти песню","Устроиться удобнее","Написать пару слов"},
-        {"Мне можно сделать паузу.","Одного шага достаточно.","Я могу попросить о помощи."}
+    private static final String[] THEMES={"Немного тишины","Тепло","Контакт с кем-то","Передышка"};
+    private static final String[] THEME_CODES={"look","tea","talk","rest"};
+    private static final String CONTACT_QUESTION="Как хочется связаться с близким?";
+    private static final String CONTACT_NOTE="Кнопки откроют черновик SMS или набор номера. Получателя выбираешь ты. Ничего не отправится автоматически, звонок тоже не начнётся.";
+    private static final String REQUEST="Привет. Мне сейчас непросто. Можешь немного поговорить со мной?";
+
+    private static final class Idea {
+        final String label, code, tip;
+        final String[] firstSteps;
+        Idea(String label,String code,String tip,String... firstSteps){
+            this.label=label;
+            this.code=code;
+            this.tip=tip;
+            this.firstSteps=firstSteps;
+        }
+    }
+
+    private static final Idea TALK=new Idea("Поговорить с близким","talk",
+        "Вспомни человека, с которым тебе спокойно. Вот пример первых слов.\n\n«"+REQUEST+"»",
+        "Подумать, к кому обратиться","Подобрать свои слова");
+    private static final Idea TEA=new Idea("Приготовить чай","tea",
+        "Можно начать с любимой чашки. Выбери чай, который тебе подходит.",
+        "Взять чашку","Выбрать чай");
+    private static final Idea REST=new Idea("Дать себе отдохнуть","rest",
+        "Если удобно, присядь и дай спине опереться. Можно ненадолго отвести взгляд от экрана.",
+        "Устроиться удобнее","Дать глазам отдохнуть");
+    private static final Idea SONG=new Idea("Включить любимую песню","music",
+        "Вспомни песню, которую приятно услышать. Если захочется, послушай хотя бы начало.",
+        "Найти песню","Выбрать комфортную громкость");
+    private static final Idea[][] BY_THEME={
+        {
+            new Idea("Убрать лишние звуки","look",
+                "Прислушайся. Какой один звук можно сделать тише?",
+                "Убавить громкость","Ненадолго выключить звук уведомлений"),
+            new Idea("Найти тихое место","look",
+                "Оглянись вокруг. Может быть, рядом есть свободная комната или тихий уголок?",
+                "Выбрать место потише","Пересесть подальше от шума")
+        },{
+            TEA,
+            new Idea("Укутаться в плед","hug",
+                "Возьми плед или мягкую кофту. Попробуй укрыть плечи или согреть ноги.",
+                "Взять плед","Накинуть кофту на плечи"),
+            new Idea("Согреть руки","water",
+                "Можно слегка потереть ладони друг о друга или подержать их под тёплой водой.",
+                "Потереть ладони","Включить тёплую воду")
+        },{
+            TALK,
+            new Idea("Побыть рядом молча","talk",
+                "Если рядом есть кто-то близкий, можно спросить «Можно я просто посижу с тобой?»",
+                "Подойти к близкому человеку","Предложить посидеть вместе")
+        },{
+            REST, SONG,
+            new Idea("Отложить одно дело","write",
+                "Подумай, что может немного подождать. Если хочется, запиши, когда к этому вернуться.",
+                "Выбрать одно несрочное дело","Записать его на потом")
+        }
     };
+    private static final Idea[] ANY={TEA,SONG,REST,TALK};
+    private static final String[][] SUPPORT={
+        {"Мне можно побыть в тишине.","Я могу выбрать место, где мне спокойнее."},
+        {"Я могу позаботиться о своём комфорте.","Маленькая забота о себе тоже важна."},
+        {"Я могу попросить о поддержке.","Мне можно быть рядом и без долгих объяснений."},
+        {"Мне можно сделать паузу.","Я могу отдохнуть, даже если остались дела."}
+    };
+    private static final String[] GENERAL={"Мне можно сделать паузу.","Одного шага достаточно.","Я могу попросить о помощи."};
 
     private static final String[] NEED={"Контакта","Отдыха","Ясности","Личного пространства"};
     private static final String[] QUESTION={
@@ -71,31 +133,109 @@ final class Moments {
             "Попробуй сказать себе что-нибудь доброе. Можно произнести про себя одну из фраз ниже."};
     }
 
+    private int theme(){
+        return switch(key(answers[0])){
+            case "тишина","тишины","немного тишины" -> 0;
+            case "тепло","тепла" -> 1;
+            case "контакт с кем-то","контакт","общение","общения" -> 2;
+            case "передышка","передышки","отдых","отдыха" -> 3;
+            default -> -1;
+        };
+    }
+
+    private static Idea[] ideas(int theme){
+        return theme<0 ? ANY : BY_THEME[theme];
+    }
+
+    private Idea chosenIdea(int theme){
+        String choice=key(answers[1]);
+        for(Idea idea:ideas(theme))if(key(idea.label).equals(choice))return idea;
+        return null;
+    }
+
+    private String[] options(int n,int branch,int theme,Idea selected){
+        if(needs)return n==2 ? NEED : branch>=0 ? ACTIONS[branch] : new String[0];
+        if(n==0)return THEMES;
+        if(n==1){
+            Idea[] choices=ideas(theme);
+            String[] labels=new String[choices.length];
+            for(int i=0;i<choices.length;i++)labels[i]=choices[i].label;
+            return labels;
+        }
+        if(n==2)return selected==null ? new String[0] : selected.firstSteps;
+        if(theme>=0)return SUPPORT[theme];
+        if(selected==TALK)return SUPPORT[2];
+        if(selected==TEA)return SUPPORT[1];
+        if(selected==REST || selected==SONG)return SUPPORT[3];
+        return GENERAL;
+    }
+
+    private String activityCode(int n,int branch,int theme,Idea selected){
+        if(needs){
+            if(n==3 && branch==0)return "talk";
+            if(n==3 && branch==1)return "rest";
+            return n==1 || branch==3 ? "look" : "write";
+        }
+        if(selected!=null)return selected.code;
+        return theme<0 ? "look" : THEME_CODES[theme];
+    }
+
+    // Keep the text for each route through the questions without putting drafts in the journal.
+    private String draftKey(int n){
+        if(needs)return n==3 ? key(answers[2]) : null;
+        if(n==0)return null;
+        StringBuilder route=new StringBuilder("step").append(n);
+        for(int i=0;i<n;i++){
+            String part=key(answers[i]);
+            route.append('/').append(part.length()).append(':').append(part);
+        }
+        return route.toString();
+    }
+
+    private void contact(boolean message){
+        Intent intent=message
+            ? new Intent(Intent.ACTION_SENDTO,Uri.parse("smsto:")).putExtra("sms_body",REQUEST)
+            : new Intent(Intent.ACTION_DIAL,Uri.parse("tel:"));
+        try{
+            a.startActivity(intent);
+        }catch(ActivityNotFoundException | SecurityException unavailable){
+            a.toast(message ? "Не удалось открыть приложение для SMS." : "Не удалось открыть набор номера.");
+        }
+    }
+
     void step(int n){
-        a.page(title,()->{if(n==0)a.choose();else step(n-1);});
+        int branch=needs && n==3 ? match(answers[2]) : -1;
+        int theme=!needs && n>0 ? theme() : -1;
+        Idea selected=!needs && n>=2 ? chosenIdea(theme) : null;
+        String draft=draftKey(n);
+        if(draft!=null)answers[n]=drafts.getOrDefault(draft,"");
+        a.practicePage(title,()->{if(n==0)a.choose();else step(n-1);},activityCode(n,branch,theme,selected));
         TextView tag=a.label("Шаг "+(n+1)+" из 4",15);
         tag.setTextColor(QuietActivity.MOSS);
         tag.setTypeface(Typeface.DEFAULT_BOLD);
-        int branch=needs && n==3 ? match(answers[2]) : -1;
-        if(needs && n==3)answers[3]=drafts.getOrDefault(key(answers[2]),"");
-        String question=branch<0 ? prompts[n] : QUESTION[branch];
-        String tip=branch<0 ? tips[n] : RESPONSE[branch];
-        String spoken=branch<0 ? question+" "+tip : tip+" "+question+" Например, можно "+ACTIONS[branch][0].toLowerCase(java.util.Locale.ROOT)+".";
+        boolean talk=n==2 && selected==TALK;
+        String question=talk ? CONTACT_QUESTION : branch<0 ? prompts[n] : QUESTION[branch];
+        String tip=n==2 && selected!=null ? selected.tip : branch<0 ? tips[n] : RESPONSE[branch];
+        String spoken=branch<0 ? question+" "+tip+(talk ? " "+CONTACT_NOTE : "") : tip+" "+question+" Например, можно "+ACTIONS[branch][0].toLowerCase(java.util.Locale.ROOT)+".";
         a.heading(question);
         a.card(tip).setTag("guided-response");
         if(n>0&&!answers[n-1].isEmpty())a.text("Твой ответ · "+answers[n-1]);
+        if(talk){
+            a.text(CONTACT_NOTE);
+            a.soft("Написать сообщение",()->contact(true));
+            a.soft("Позвонить",()->contact(false));
+        }
         EditText answer=a.input("Можно записать или ответить мысленно");
         answer.setText(answers[n]);
         answer.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
             public void onTextChanged(CharSequence s,int start,int before,int count){
                 answers[n]=s.toString().trim();
-                if(needs && n==3)drafts.put(key(answers[2]),answers[n]);
+                if(draft!=null)drafts.put(draft,answers[n]);
             }
             public void afterTextChanged(android.text.Editable e){}
         });
-        String[] options=needs ? (n==2 ? NEED : branch>=0 ? ACTIONS[branch] : new String[0]) : CHOICES[n];
-        for(String idea:options)a.soft(idea,()->{
+        for(String idea:options(n,branch,theme,selected))a.soft(idea,()->{
             answer.setText(idea);answer.setSelection(idea.length());
             if(needs && n==2){step(3);return;}
             if(n==3)a.say(idea);
@@ -115,8 +255,11 @@ final class Moments {
     private void keep(){
         StringBuilder note=new StringBuilder(title);
         int branch=needs ? match(answers[2]) : -1;
-        for(int i=0;i<4;i++)if(!answers[i].isEmpty())
-            note.append("\n\n").append(i==3 && branch>=0 ? QUESTION[branch] : prompts[i]).append("\n").append(answers[i]);
+        boolean talk=!needs && chosenIdea(theme())==TALK;
+        for(int i=0;i<4;i++)if(!answers[i].isEmpty()){
+            String question=i==3 && branch>=0 ? QUESTION[branch] : talk && i==2 ? CONTACT_QUESTION : prompts[i];
+            note.append("\n\n").append(question).append("\n").append(answers[i]);
+        }
         if(note.length()==title.length()){
             a.toast("Для записи нужно хотя бы одно слово. Можно закончить без записи.");return;
         }

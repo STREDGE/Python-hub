@@ -61,7 +61,7 @@ final class Practice {
     void open(String id) {
         switch (id) {
             case "breath":
-                a.page("Дыхание", a::choose);
+                a.practicePage("Дыхание", a::choose, "rest");
                 a.heading("В своём ритме");
                 a.text("Вдох на четыре счёта, задержка на два и выдох на четыре. Следи за цветком и слушай счёт.");
                 a.card("Дыши без усилия. Если задержка некомфортна, сразу выдыхай. При головокружении остановись и дыши как обычно.");
@@ -69,7 +69,7 @@ final class Practice {
                 a.soft("Без задержки · 48 с", () -> breathe(false));
                 break;
             case "move":
-                a.page("Движение", a::choose);
+                a.practicePage("Движение", a::choose, "walk");
                 a.text("Выбери одно движение или короткую серию. Убедись, что рядом достаточно места. Двигайся в своём темпе. При боли, одышке или головокружении остановись.");
                 a.button("Все пять движений · 2 мин 30 с", () -> move(-1));
                 for (int i = 0; i < MOVES.length; i++) {
@@ -78,7 +78,7 @@ final class Practice {
                 }
                 break;
             case "body":
-                a.page("Расслабление тела", a::choose);
+                a.practicePage("Расслабление тела", a::choose, "rest");
                 a.heading("Практика по Джекобсону");
                 a.text("Сядь или ляг с опорой. На несколько секунд чуть напряги подсвеченную зону, затем отпусти. Заметь разницу. Дыши свободно.");
                 a.card("Болезненные места пропускай. Можно просто направлять внимание по телу без напряжения.");
@@ -87,7 +87,7 @@ final class Practice {
                 a.soft("Два круга · 7 мин", () -> body(7));
                 break;
             case "senses":
-                a.page("Здесь и сейчас", a::choose);
+                a.practicePage("Здесь и сейчас", a::choose, "hug");
                 a.text("Обрати внимание на одно ощущение за раз. Можно выбрать любой шаг, пропустить остальные или закончить в любой момент.");
                 for (int i = 0; i < SENSES.length; i++) {
                     int start = i;
@@ -151,7 +151,7 @@ final class Practice {
     }
 
     private void joys() {
-        a.page("Маленькие радости", a::choose);
+        a.practicePage("Маленькие шаги", a::choose, "tea");
         a.text("Что сейчас по силам? Достаточно одного маленького действия. Можно закончить раньше.");
         String[] ideas = {
             "Посмотреть в окно и найти красивый цвет",
@@ -163,7 +163,7 @@ final class Practice {
         for (int i = 0; i < ideas.length; i++) {
             int m = i + 1;
             String idea = ideas[i];
-            a.soft(m + " мин · " + idea, () -> joy(idea, m));
+            a.soft(m + " мин · " + idea, () -> joy(idea, m, m-1));
         }
         a.heading("Своя идея");
         EditText action = a.input("Что хочется сделать?");
@@ -176,14 +176,14 @@ final class Practice {
         Button begin = a.button("Начать · 1 мин", () -> {
             String idea = action.getText().toString().trim();
             if (idea.isEmpty()) action.setError("Напиши свою идею или выбери готовую.");
-            else joy(idea, duration.getProgress());
+            else joy(idea, duration.getProgress(), 5);
         });
         duration.setOnSeekBarChangeListener(new Slider(n -> begin.setText("Начать · " + n + " мин")));
     }
 
-    private void joy(String action, int minutes) {
+    private void joy(String action, int minutes, int pose) {
         Session s = new Session("joy", "Время для себя");
-        s.steps.add(new Step("Моя маленькая радость", action, minutes * 60, 0));
+        s.steps.add(new Step("Моя маленькая радость", action, minutes * 60, pose));
         s.start();
     }
 
@@ -196,7 +196,7 @@ final class Practice {
     }
 
     private void reflect(String action) {
-        a.page("Копилка радостей", a::choose);
+        a.practicePage("Копилка радостей", a::choose, "write");
         a.card(action);
         a.heading("Сколько было удовольствия?");
         a.text("0 — совсем не было, 10 — очень приятно. Можно оставить без оценки.");
@@ -259,7 +259,9 @@ final class Practice {
             status = a.text("");
             status.setGravity(Gravity.CENTER);
             image = new Illustration(this);
-            a.add(image, id.equals("joy") || manual ? 126 : 200);
+            boolean shared = a.companions.current()!=null;
+            image.setTag("guided-scene");
+            a.add(image, id.equals("joy") || manual ? shared ? 206 : 126 : 200);
             heading = a.heading("");
             heading.setGravity(Gravity.CENTER);
             caption = a.text("");
@@ -383,6 +385,9 @@ final class Practice {
         static final int INK = 0xff36583f, LEAF = 0xff668255, PALE = 0xffe6eedb;
         static final int GOLD = 0xffda9457, CLAY = 0xffad5c39, MILK = 0xfffffbef;
         private final Session session;
+        private final Together friend=new Together(a,"care");
+        private final String[] joys={"window","tea","music","write","walk","care"};
+        private final String[] senses={"water","hug","tea","smell","music","rest","fabric"};
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
 
@@ -425,6 +430,34 @@ final class Practice {
             float t = session.elapsed() / 1000f;
             float part = session.manual ? 0 : Math.min(1f, t / step.seconds);
             boolean animate = ValueAnimator.areAnimatorsEnabled() && !session.paused;
+            boolean shared=a.companions.current()!=null;
+            boolean sharedScene=shared && (session.manual || session.id.equals("joy"));
+            boolean motion=ValueAnimator.areAnimatorsEnabled() && a.companions.moving();
+            float phase=motion?t*(float)(Math.PI/3):0;
+            if(sharedScene){
+                String activity=session.manual?senses[step.pose]:joys[step.pose];
+                friend.frame(c,activity,phase,false);
+                c.restore();
+                canvas=null;
+                if(animate && motion)postInvalidateDelayed(50);
+                return;
+            }
+            if(shared){
+                float lift=0, tilt=0;
+                if(motion && session.breathing){
+                    float amount=step.pose==0?part:step.pose==2?1-part:1;
+                    lift=amount*14;
+                }else if(motion && session.relaxing){
+                    lift=session.index%2==0?7:0;
+                }else if(motion && session.id.equals("move")){
+                    tilt=5f*(float)Math.sin(t*4);
+                    lift=9f*Math.abs((float)Math.sin(t*3));
+                }
+                c.save();c.translate(49,169-lift);c.rotate(tilt);c.translate(-47,-102);
+                a.companions.current().draw(c,94,102,phase);
+                c.restore();
+                c.translate(45,0);
+            }
             if (session.breathing) {
                 float expansion = step.pose == 0 ? part : step.pose == 2 ? 1f-part : 1f;
                 flower(animate || session.paused ? expansion : .7f, false);
