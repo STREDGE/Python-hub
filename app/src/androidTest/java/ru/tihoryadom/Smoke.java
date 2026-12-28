@@ -353,8 +353,15 @@ public final class Smoke extends Instrumentation {
             screen("before", () -> { click("7"); click("Начать"); });
             int[] length={0};
             ui(()->length[0]=a.entries().length());
-            screen("breathe", () -> click("Начать 4–2–4 · 1 мин"));
-            awaitText("Вдох",2000);
+            // The flower redraws continuously. A wait for an idle message queue may
+            // outlast the first four seconds on a busy emulator. Read the initial
+            // heading in the same main-thread turn as the tap, then follow live ticks.
+            stage="breathe";
+            ui(()->{
+                click("Начать 4–2–4 · 1 мин");
+                TextView heading=a.box.findViewWithTag("note-title");
+                check(heading!=null && "Вдох".contentEquals(heading.getText()),"The first phase must be inhalation");
+            });
             awaitText("Задержка",6000);
             awaitText("Пропустить задержку",1000);
             capture("pause");
