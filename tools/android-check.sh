@@ -46,13 +46,16 @@ prefix=b'INSTRUMENTATION_STATUS: frame_chime='
 with open(sys.argv[1],'rb') as stream:
     pcm=base64.b64decode(b''.join(line[len(prefix):].strip() for line in stream if line.startswith(prefix)),validate=True)
 rate=24000
-assert len(pcm)==33600
-samples=struct.unpack('<16800h',pcm)
-assert 1000<max(map(abs,samples))<17000 and samples[0]==samples[-1]==0
-for i,f in enumerate((523.251,659.255,783.991)):
-    window=samples[2400*i:2400*(i+1)]
-    strength=abs(sum(t*cmath.exp(-2j*math.pi*f*k/rate) for k,t in enumerate(window)))/len(window)
-    assert strength>1000
+assert len(pcm)==43200
+samples=struct.unpack('<21600h',pcm)
+peak=lambda seq:max(map(abs,seq))
+assert samples[0]==samples[-1]==0 and 1800<peak(samples)<4900
+assert peak(samples[:240])<650 and peak(samples[-1200:])<45
+for start,hz in [(0,329.63),(3720,493.88),(7440,440)]:
+    tail=samples[start+1440:start+3840]
+    energy=abs(sum(v*cmath.exp(-2j*math.pi*hz*k/rate) for k,v in enumerate(tail)))/len(tail)
+    assert energy>120, (hz,energy)
+print("Chime: %.2fs, peak %.1f dBFS" % (len(samples)/rate,20*math.log10(peak(samples)/32768)))
 with wave.open('dist/chime.wav','wb') as out:
     out.setparams((1,2,rate,0,'NONE','not compressed'))
     out.writeframes(pcm)

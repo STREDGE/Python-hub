@@ -4,33 +4,37 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 
-/** A short three-note major chord with a soft attack, synthesised on the phone. */
+/** Two quiet water drops and a softer echo. Playback and WAV preview share the same samples. */
 final class Chime {
     static final int RATE=24000;
     private static final short[] SOUND=phrase();
-    private AudioTrack track;
+    private final AudioTrack[] drops=new AudioTrack[4];
+    private int next;
 
     static short[] preview(){return SOUND.clone();}
 
     private static short[] phrase(){
-        short[] pcm=new short[RATE*7/10];
-        double[] pitches={523.251,659.255,783.991};
+        short[] pcm=new short[RATE*9/10];
         for(int i=0;i<pcm.length;i++){
-            double sample=0;
-            for(int j=0;j<pitches.length;j++){
-                double t=i/(double)RATE-j*.100;
-                if(t<0)continue;
-                double phase=2*Math.PI*pitches[j]*t;
-                double envelope=(1-Math.exp(-t*190))*Math.exp(-t*8);
-                sample+=envelope*(Math.sin(phase)+.12*Math.sin(2*phase)+.035*Math.sin(3*phase));
-            }
-            double fade=Math.min(1,(pcm.length-1-i)/1200.0);
-            pcm[i]=(short)Math.round(5900*sample*fade);
+            double t=i/(double)RATE;
+            double signal=drop(t,329.63)+.78*drop(t-.155,493.88)+.32*drop(t-.31,440);
+            double fade=Math.min(1,(pcm.length-1-i)/2400.0);
+            pcm[i]=(short)Math.round(3500*signal*fade*fade);
         }
         return pcm;
     }
 
+    private static double drop(double t,double hz){
+        if(t<=0)return 0;
+        // A little upward glide during the attack, gently damped overtones.
+        double phase=2*Math.PI*hz*(t-.006*(1-Math.exp(-t*48)));
+        double rise=Math.min(1,t/.038);
+        double envelope=(.5-.5*Math.cos(Math.PI*rise))*Math.exp(-t*6.5);
+        return envelope*(Math.sin(phase)+.065*Math.exp(-t*9)*Math.sin(phase*2.013));
+    }
+
     boolean play(){
+        AudioTrack track=drops[next];
         try{
             if(track==null){
                 track=new AudioTrack.Builder()
@@ -40,12 +44,14 @@ final class Chime {
                         .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                     .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(SOUND.length*2).build();
+                drops[next]=track;
                 if(track.write(SOUND,0,SOUND.length)!=SOUND.length){close();return false;}
             }else{
                 track.stop();
                 if(track.reloadStaticData()!=AudioTrack.SUCCESS){close();return false;}
             }
             track.play();
+            next=(next+1)%drops.length;
             return true;
         }catch(RuntimeException unavailable){
             close();
@@ -54,9 +60,9 @@ final class Chime {
     }
 
     void close(){
-        if(track!=null){
-            track.release();
-            track=null;
+        for(int i=0;i<drops.length;i++)if(drops[i]!=null){
+            drops[i].release();
+            drops[i]=null;
         }
     }
 }

@@ -19,3 +19,14 @@ android {
     }
     buildTypes { debug { debuggable false } }
 }
+
+def score = rootProject.file("tools/ryadom_music.py")
+def rendered = layout.buildDirectory.dir("generated/ryadom/res")
+android.sourceSets.main.res.srcDir(rendered)
+def renderMusic = tasks.register("renderMusic", Exec) {
+    def song = rendered.get().file("raw/ryadom.wav").asFile
+    inputs.file(score)
+    outputs.file(song)
+    commandLine "python3", score.absolutePath, song.absolutePath
+}
+tasks.named("preBuild").configure { dependsOn renderMusic }

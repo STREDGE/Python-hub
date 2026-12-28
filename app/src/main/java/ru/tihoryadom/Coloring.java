@@ -46,7 +46,7 @@ final class Coloring {
             chip.setMinHeight(a.dp(48));
             chip.setGravity(Gravity.CENTER);
             chip.setTextSize(17);
-            chip.setTextColor(i<2 ? 0xffffffff : 0xff102018);
+            chip.setTextColor(0xff242828);
             chip.setTypeface(Typeface.DEFAULT_BOLD);
             chip.setFocusable(true);
             chip.setSoundEffectsEnabled(false);
@@ -113,7 +113,7 @@ final class Coloring {
             prompt.setTag("success");
             clue.setVisibility(View.GONE);
             finish.setText("Как я сейчас?");
-            a.later(700,()->a.say(words));
+            a.later(900,()->a.say(words));
         }
     }
 }

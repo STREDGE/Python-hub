@@ -50,6 +50,7 @@ public final class Smoke extends Instrumentation {
                 check(find(a.box, "Мне сейчас нехорошо") != null, "Missing main action");
             });
             capture("home");
+            music();
             screen("dog", () -> a.start(7));
             capture("dog");
             for(int visit=1;visit<=5;visit++){
@@ -330,12 +331,16 @@ public final class Smoke extends Instrumentation {
         short[] samples=Chime.preview();
         java.nio.ByteBuffer pcm=java.nio.ByteBuffer.allocate(samples.length*2).order(java.nio.ByteOrder.LITTLE_ENDIAN);
         for(short sample:samples)pcm.putShort(sample);
-        check(samples.length==Chime.RATE*7/10,"Jingle duration");
+        check(samples.length==Chime.RATE*9/10,"Jingle duration");
         String encoded=android.util.Base64.encodeToString(pcm.array(),android.util.Base64.NO_WRAP);
         for(int i=0;i<encoded.length();i+=4096){
             Bundle data=new Bundle();
             data.putString("frame_chime",encoded.substring(i,Math.min(encoded.length(),i+4096)));
             sendStatus(2,data);
+        }
+        for(int fill:ColoringPage.COLORS){
+            double light=android.graphics.Color.luminance(fill);
+            check((light+.05)/(android.graphics.Color.luminance(0xff242828)+.05)>4.5, "Color label contrast");
         }
         String[] palettes={"meadow","underwater","toys","space","city"};
         for(int p=0;p<palettes.length;p++){
@@ -623,6 +628,34 @@ public final class Smoke extends Instrumentation {
         a=(MainActivity)startActivitySync(launch);
         waitForIdleSync();
         check(a!=previous,"Did not recreate activity");
+    }
+
+    private void music() throws Throwable {
+        screen("music off initially",()->{
+            check(!a.music.playing(),"Music must be opt-in");
+            boolean voice=a.soundEnabled();
+            View control=a.getWindow().getDecorView().findViewWithTag("music");
+            check("Включить музыку".contentEquals(control.getContentDescription()),"Music control label");
+            control.performClick();
+            check(a.soundEnabled()==voice && "on".equals(a.read("music.enabled")),"Independent switches");
+            click("Мне сейчас нехорошо");
+        });
+        screen("music during navigation",()->{
+            View control=a.getWindow().getDecorView().findViewWithTag("music");
+            check(control.isSelected() && a.music.playing(),"No background music across pages");
+            a.music.suspend();
+            check(!a.music.playing(),"Player continued outside app");
+            a.music.resume();
+            check(a.music.playing(),"Resume did not restore music");
+        });
+        reopen();
+        screen("music across launches",()->{
+            View control=a.getWindow().getDecorView().findViewWithTag("music");
+            check(control.isSelected() && a.music.playing(),"Lost music setting");
+            control.performClick();
+            check(!control.isSelected() && !a.music.playing() && "off".equals(a.read("music.enabled")),"Cannot mute music");
+            check(a.entries().length()==0,"Music created journal entry");
+        });
     }
 
     private void companionChoice() throws Throwable {

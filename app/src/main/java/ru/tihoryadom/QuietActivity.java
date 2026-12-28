@@ -25,12 +25,14 @@ abstract class QuietActivity extends Activity {
     private boolean voice, ready, initialized, corrupt, hasChimes;
     private TextToSpeech speaker;
     private Button audio;
+    Music music;
     abstract void help();
     abstract void home();
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         vault = new Vault(this);
+        music = new Music(this);
         voice = !"off".equals(read("voice"));
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE,WindowManager.LayoutParams.FLAG_SECURE);
         stage = new FrameLayout(this);
@@ -108,9 +110,12 @@ abstract class QuietActivity extends Activity {
     }
     void later(long ms,Runnable r){clock.postDelayed(r,ms);}
     void onLeave(Runnable r){leave=r;}
+    @Override protected void onResume(){super.onResume();music.resume();}
+    @Override protected void onPause(){music.suspend();super.onPause();}
     @Override protected void onStop(){freeze();super.onStop();}
     @Override protected void onDestroy(){
         clock.removeCallbacksAndMessages(null);if(speaker!=null){speaker.stop();speaker.shutdown();speaker=null;}
+        music.close();
         super.onDestroy();
     }
     @Override public void onBackPressed(){if(back==null)finish();else back.run();}
@@ -137,6 +142,7 @@ abstract class QuietActivity extends Activity {
             // Request a full measurement from the restored content up to the window.
             content.requestLayout();
             audio=voiceButton;
+            music.bind(shell.findViewWithTag("music"));
             back=previousBack;
             audioLabel();
         };
@@ -158,6 +164,7 @@ abstract class QuietActivity extends Activity {
             mark.setPadding(dp(4),0,0,0);
             nav.addView(mark,new LinearLayout.LayoutParams(0,dp(48),1.24f));
         }
+        nav.addView(music.button(),new LinearLayout.LayoutParams(dp(48),dp(48)));
         audio=chip("",this::toggleAudio,INK);audioLabel();
 
         nav.addView(audio,new LinearLayout.LayoutParams(0,-2,.94f));
@@ -179,7 +186,7 @@ abstract class QuietActivity extends Activity {
         b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(48));b.setTextColor(ink);
         b.setPadding(dp(2),dp(4),dp(2),dp(4));b.setBackground(new RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x22667344),
-            shape(ink==INK?0xa6fff9ef:0xebfff8ed,22,0),null));
+            shape(ink==INK?0xd4eee7d2:0xf9f6e1d3,22,0),null));
         b.setStateListAnimator(null);b.setOnClickListener(v->action.run());return b;
     }
     void add(View v,int height){

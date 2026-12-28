@@ -14,7 +14,7 @@ import java.util.function.IntConsumer;
 
 /** The drawing and the accessible touch targets use a shared 360 by 390 canvas. */
 final class ColoringPage extends ViewGroup {
-    static final int[] COLORS={0xffed2927,0xff155bec,0xff16ac49,0xffffda16,0xffffffff};
+    static final int[] COLORS={0xffed8079,0xff82ade4,0xff88c591,0xffffe28b,0xfffffef9};
     static final String[] NAMES={"Красный","Синий","Зелёный","Жёлтый","Белый"};
     static final int COUNT=15;
     private static final int WIDTH=360, HEIGHT=390, RES=3;
