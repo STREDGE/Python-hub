@@ -198,26 +198,52 @@ final class Journal {
         return after >= 0 && after <= 10 ? after : e.optInt("before", -1);
     }
 
-    private int monthlyMean(List<JSONObject> list, LocalDate d) {
-        int sum = 0, count = 0;
-        for (JSONObject e : list) {
-            LocalDate day = date(e);
-            if (day.getMonth() != d.getMonth()) continue;
-            int value = score(e);
-            if (value >= 0 && value <= 10) { sum += value; count++; }
+    // Aggregate the original marks, even when both marks of an entry are equal.
+    // The displayed decimal and the palette index round the same unrounded mean.
+    private static final class Summary {
+        private long sum, count;
+        private boolean practice, note;
+
+        void add(JSONObject entry) {
+            if ("exercise".equals(entry.optString("type"))) practice = true;
+            else note = true;
+            include(entry.optInt("before", -1));
+            include(entry.optInt("after", -1));
         }
-        return count == 0 ? -1 : Math.round((float)sum / count);
+
+        private void include(int score) {
+            if (score < 0 || score > 10) return;
+            sum += score;
+            count++;
+        }
+
+        int shade() {
+            return count == 0 ? -1 : (int)((sum + count / 2) / count);
+        }
+
+        String mean() {
+            if (count == 0) return "·";
+            long tenths = (sum * 10 + count / 2) / count;
+            return tenths % 10 == 0 ? Long.toString(tenths / 10) : tenths / 10 + "," + tenths % 10;
+        }
     }
 
     private void calendar(List<JSONObject> list) {
+        var summaries = new java.util.HashMap<LocalDate, Summary>();
+        for (JSONObject entry : list) {
+            LocalDate day = date(entry);
+            LocalDate key = period == 2 ? day.withDayOfMonth(1) : day;
+            summaries.computeIfAbsent(key, k -> new Summary()).add(entry);
+        }
         if (period == 2) {
             for (int i = 0; i < 12; i += 3) {
                 LinearLayout line = row(68);
                 for (int j = i; j < i + 3; j++) {
                     LocalDate month = start().plusMonths(j);
-                    int rating = monthlyMean(list, month);
+                    Summary summary = summaries.getOrDefault(month, new Summary());
+                    int rating = summary.shade();
                     boolean future = month.isAfter(LocalDate.now());
-                    cell(line, MONTHS[j] + "\n" + (rating < 0 ? "·" : rating), 14,
+                    cell(line, MONTHS[j] + "\n" + summary.mean(), 14,
                         rating < 0 ? PALE : a.scoreColor(rating), focus.getMonth() == month.getMonth(),
                         future ? null : () -> { focus = month; period = 1; showCalendar(); })
                         .setAlpha(future ? .35f : 1f);
@@ -225,17 +251,6 @@ final class Journal {
             }
         } else {
             java.util.Set<String> opened = visits(a);
-            java.util.Set<LocalDate> practices = new java.util.HashSet<>();
-            java.util.Set<LocalDate> notes = new java.util.HashSet<>();
-            var ratings = new java.util.HashMap<LocalDate, Integer>();
-            // Entries are chronological. A later unscored practice must not erase a score.
-            for (JSONObject e : list) {
-                LocalDate when = date(e);
-                if ("exercise".equals(e.optString("type"))) practices.add(when);
-                else notes.add(when);
-                int rating = score(e);
-                if (rating >= 0 && rating <= 10) ratings.put(when, rating);
-            }
             LinearLayout labels = row(30);
             for (String name : new String[]{"Пн","Вт","Ср","Чт","Пт","Сб","Вс"})
                 cell(labels, name, 13, 0, false, null);
@@ -248,11 +263,12 @@ final class Journal {
                 for (int j = i; j < i + 7; j++) {
                     if (j < 0 || j >= n) { cell(line, "", 12, 0, false, null); continue; }
                     LocalDate d = first.plusDays(j);
-                    int rating = ratings.getOrDefault(d, -1);
-                    boolean future = d.isAfter(today), practice = practices.contains(d);
+                    Summary summary = summaries.getOrDefault(d, new Summary());
+                    int rating = summary.shade();
+                    boolean future = d.isAfter(today), practice = summary.practice;
                     boolean seen = opened.contains(d.toString());
-                    String mark = rating >= 0 ? String.valueOf(rating)
-                        : seen ? "●" : notes.contains(d) ? "○" : "";
+                    String mark = rating >= 0 ? summary.mean()
+                        : seen ? "●" : summary.note ? "○" : "";
                     if (practice) mark += "✓";
                     String label = d.getDayOfMonth() + "\n" + mark;
                     TextView t = cell(line, label, 14, rating >= 0 ? a.scoreColor(rating)
@@ -260,10 +276,11 @@ final class Journal {
                         future ? null : () -> { focus = d; day(); });
                     t.setTag("day-" + d);
                     t.setIncludeFontPadding(false);
+                    t.setMaxLines(2);
                     t.setAutoSizeTextTypeUniformWithConfiguration(9, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
                     t.setContentDescription(dayLabel(d) + (d.equals(today) ? ", сегодня" : "")
-                        + (rating >= 0 ? ", оценка состояния " + rating : seen ? ", открытие без оценки" : "")
-                        + (practice ? ", есть практика" : "") + (notes.contains(d) ? ", есть запись" : ""));
+                        + (rating >= 0 ? ", средний балл за день " + summary.mean() : seen ? ", открытие без оценки" : "")
+                        + (practice ? ", есть практика" : "") + (summary.note ? ", есть запись" : ""));
                     if (future) t.setAlpha(.45f);
                 }
             }
@@ -273,9 +290,9 @@ final class Journal {
         cell(colors,"5",14,a.scoreColor(5),false,null);
         cell(colors,"10 · тяжело",13,a.scoreColor(10),false,null);
         if (period == 2) {
-            a.text("Средний балл за месяц по последней оценке каждой записи. Точка — нет оценок.");
+            a.text("Число под месяцем показывает среднее всех оценок за месяц. Если оценок нет, стоит точка.");
         } else {
-            a.text("Цвет и число под датой — последняя оценка состояния за день. Нажми на дату, чтобы посмотреть все записи.");
+            a.text("Число и цвет под датой показывают средний балл за день. Учитываются все оценки до и после практик и в дневнике. Нажми на дату, чтобы увидеть записи.");
             a.text("●  Открытие без оценки\n✓  Практика или выбранное действие\n○  Запись без оценки в день без отметки открытия");
         }
     }
@@ -290,30 +307,59 @@ final class Journal {
         showCalendar();
     }
 
+    void checkIn() {
+        a.page("Отметить состояние", this::open);
+        a.text("Можно выбрать один балл и сохранить его в дневнике.");
+        a.label("0 — спокойно, 10 — очень тяжело", 16);
+        int[] score = {-1};
+        a.scale("Насколько тебе сейчас тяжело?", -1, n -> score[0] = n);
+        a.button("Сохранить оценку", () -> {
+            if (score[0] < 0) { a.toast("Выбери число от 0 до 10."); return; }
+            JSONObject entry = new JSONObject();
+            set(entry, "type", "diary");
+            set(entry, "before", -1);
+            set(entry, "after", score[0]);
+            set(entry, "time", System.currentTimeMillis());
+            a.record(entry);
+            if (a.storageAvailable()) {
+                focus = date(entry);
+                period = 1;
+                day();
+            }
+        });
+        a.soft("К календарю", this::open);
+    }
+
     private void showCalendar() {
         a.page("Дневник состояния", a::home);
         controls(this::showCalendar);
         calendar(window());
         if (!focus.equals(LocalDate.now())) a.soft("Сегодня", this::open);
         if (period == 2) a.text("Выбери месяц, чтобы открыть его календарь.");
-        a.button("Добавить запись", () -> editor(null, this::showCalendar));
+        a.button("Отметить состояние", this::checkIn);
+        a.soft("Добавить запись", () -> editor(null, this::showCalendar));
         a.soft(DYNAMICS, this::analytics);
         a.soft("Что мне помогало", () -> Outcomes.show(a,items("exercise"),this::showCalendar));
+        a.soft("Напоминания", () -> Reminder.open(a));
     }
 
     private void day() {
         a.page(dayLabel(focus), this::showCalendar);
+        List<JSONObject> list = items("diary", "exercise");
+        list.removeIf(entry -> !focus.equals(date(entry)));
+        Summary summary = new Summary();
+        for (JSONObject entry : list) summary.add(entry);
+        int rating = summary.shade();
+        TextView mean = a.card(rating < 0 ? "За этот день нет оценок" : "Средний балл за день · " + summary.mean());
+        mean.setTag("day-mean");
+        if (rating >= 0) {
+            mean.setTextColor(INK);
+            mean.setBackground(a.shape(a.scoreColor(rating), 20, 0));
+        }
         a.button("Добавить запись", () -> editor(null, this::day));
         a.soft(DYNAMICS, this::analytics);
-        List<JSONObject> list = items("diary", "exercise");
-        int count = 0;
-        for (int i = list.size()-1; i >= 0; i--) {
-            JSONObject e = list.get(i);
-            if (!focus.equals(date(e))) continue;
-            detail(e, this::day, false);
-            count++;
-        }
-        if (count == 0) a.text(visits(a).contains(focus.toString())
+        for (int i = list.size()-1; i >= 0; i--) detail(list.get(i), this::day, false);
+        if (list.isEmpty()) a.text(visits(a).contains(focus.toString())
             ? "В этот день приложение открывали. Записей пока нет." : "На этот день записей пока нет.");
         a.soft("К календарю", this::showCalendar);
     }
@@ -375,7 +421,8 @@ final class Journal {
         int before = e.optInt("before",-1), after = e.optInt("after",-1);
         if (before >= 0 && after >= 0) return "До " + before + "   →   после " + after;
         if (before >= 0) return "В начале · " + before;
-        return after < 0 ? "" : "После · " + after;
+        if (after < 0) return "";
+        return ("diary".equals(e.optString("type")) ? "Состояние · " : "После · ") + after;
     }
 
     private void detail(JSONObject e, Runnable back, boolean meeting) {

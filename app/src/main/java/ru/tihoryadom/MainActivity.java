@@ -69,9 +69,15 @@ public final class MainActivity extends QuietActivity {
     private String previous="";
     private String sessionId;
 
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        setIntent(intent);
+    }
+
     @Override protected void onResume(){
         super.onResume();
         Journal.visit(this);
+        Reminder.openIfRequested(this);
     }
 
     private void beginLog(int index){
@@ -101,7 +107,7 @@ public final class MainActivity extends QuietActivity {
 
     @Override public void onRequestPermissionsResult(int code,String[] p,int[] result) {
         super.onRequestPermissionsResult(code,p,result);
-        if(code==Reminder.REQUEST_CODE)Reminder.permission(this);
+        if(Reminder.handles(code))Reminder.permission(this,code);
     }
 
     private JSONObject entry(String type,String note) {
@@ -132,7 +138,7 @@ public final class MainActivity extends QuietActivity {
         row("Слова поддержки","Тёплые фразы, избранное и свои слова",()->new Journal(this).words());
         row("Копилка радости","Небольшие приятные моменты",()->new Journal(this).joy());
         row("На следующую встречу","Заметки для разговора с психологом",()->new Journal(this).therapy());
-        row("Напоминания","Выбрать время или отключить",()->Reminder.open(this));
+        row("Напоминания","Записи в дневнике и слова поддержки",()->Reminder.open(this));
         card("Это поддержка между встречами с психологом. Приложение не заменяет психотерапию или экстренную помощь.");
         soft("О приложении и личных данных",this::about);
     }
@@ -144,7 +150,7 @@ public final class MainActivity extends QuietActivity {
         card("Здесь нет дежурного психолога. Помощник следует готовым подсказкам, не отслеживает самочувствие в фоне и не вызывает помощь.");
         heading("Только на этом устройстве");
         text("Дни посещений, названия начатых практик и выбранные оценки автоматически попадают в дневник. Ответы на вопросы внутри практик сохраняются только по твоему выбору. Записи зашифрованы с помощью Android Keystore. У приложения нет разрешения на интернет. Человек с доступом к разблокированному телефону сможет открыть дневник. Удаление приложения или его данных удалит записи.");
-        text("В уведомлениях появляются только общие фразы. Для голосовых подсказок нужен установленный русский голос Android с поддержкой работы без интернета.");
+        text("Уведомления содержат только готовые фразы или приглашение сделать запись. Твои оценки и записи в них не показываются. Для голосовых подсказок нужен установленный русский голос Android с поддержкой работы без интернета.");
         soft("Удалить все записи и личные фразы",()->new AlertDialog.Builder(this)
             .setTitle("Очистить дневник?")
             .setMessage("История посещений и практик, записи, копилка, заметки и твои слова поддержки удалятся без возможности восстановления.")

@@ -31,9 +31,11 @@ adb shell wm dismiss-keyguard
 adb shell input keyevent 82
 adb install -t dist/Ryadom.apk
 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-timeout 350 adb shell am instrument -w -r ru.tihoryadom.preview7.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt"
+status=0
+timeout 480 adb shell am instrument -w -r ru.tihoryadom.preview7.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt" || status=$?
 grep -v 'INSTRUMENTATION_STATUS: frame_' "$RUNNER_TEMP/result.txt" | tail -40
-if ! grep -q 'result=TIHO_OK' "$RUNNER_TEMP/result.txt"; then
+if ((status != 0)) || ! grep -q 'result=TIHO_OK' "$RUNNER_TEMP/result.txt"; then
+    adb logcat -d -s RyadomTest:I | tail -20
     adb logcat -d -b crash | tail -100
     adb shell dumpsys power | grep -E 'mWakefulness=|Display Power:' || true
     adb shell dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp=' || true
@@ -78,7 +80,7 @@ for prefix,name,duration in [(b'motion','together',150),(b'movement','movement',
     if prefix==b'motion':
         frames[20].save('dist/still.png')
 PY
-for name in still corner blanket sip scent teatime contact feelings fear questions ground objects squat jump companions switch home menu choices ember daisy snail dog care garden game squares yellow pink green white bows stars flowers butterflies colordone sisters sea peach park piano zoom digits praise five outcomes calendar pause clarity wallpaper preview branch; do
+for name in still corner blanket sip scent teatime contact feelings fear questions ground objects squat jump companions switch home menu choices ember daisy snail dog care garden game squares yellow pink green white bows stars flowers butterflies colordone sisters sea peach park piano zoom digits praise five outcomes calendar daymean reminders checkin pause clarity wallpaper preview branch; do
     if [ "$name" != still ]; then
         sed -n "s/^INSTRUMENTATION_STATUS: frame_$name=//p" "$RUNNER_TEMP/result.txt" | tr -d '\r\n' | base64 -d > "dist/$name.png"
     fi
@@ -88,7 +90,7 @@ for name in still corner blanket sip scent teatime contact feelings fear questio
 import sys, base64, io
 from PIL import Image
 img = Image.open("dist/" + sys.argv[1] + ".png").convert('RGB')
-img.thumbnail((414,898) if sys.argv[1] in ('still','home','squares','stars','ground','game','blanket','contact','squat','jump','teatime','feelings') else (198,431))
+img.thumbnail((414,898) if sys.argv[1] in ('still','home','squares','stars','ground','game','blanket','contact','squat','jump','teatime','feelings','calendar','daymean','reminders','checkin') else (198,431))
 out = io.BytesIO()
 img.save(out, format="JPEG", quality=72 if img.width>200 else 46)
 print("PREVIEW_" + sys.argv[1] + "=" + base64.b64encode(out.getvalue()).decode())

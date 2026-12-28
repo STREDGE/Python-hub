@@ -233,7 +233,38 @@ public final class Smoke extends Instrumentation {
                 for (int i = 0; i < 5; i++) click("Пропустить шаг");
                 check(find(a.box, "Снова здесь") != null, "Grounding did not finish");
             });
-            screen("reminder", () -> Reminder.open(a));
+            screen("reminder", () -> {
+                Reminder.open(a);
+                int[] defaults={10,9,14,20};
+                for(int slot=0;slot<4;slot++) {
+                    check(!Reminder.enabled(a,slot) && Reminder.time(a,slot).equals(java.time.LocalTime.of(defaults[slot],0)), "Default reminders");
+                    if(slot>0)check(a.box.findViewWithTag("diary-time-"+slot)!=null && a.box.findViewWithTag("diary-toggle-"+slot)!=null, "Missing time slot");
+                }
+                var now=java.time.ZonedDateTime.parse("2026-03-28T13:00:00+01:00[Europe/Paris]");
+                check(Reminder.next(now,Reminder.time(a,1),"").equals(now.plusDays(1).withHour(9)), "Next morning across DST");
+                check(Reminder.next(now,Reminder.time(a,2),"").equals(now.withHour(14)), "Afternoon");
+                check(Reminder.next(now,Reminder.time(a,3),"2026-03-28").equals(now.plusDays(1).withHour(20)), "Already sent");
+                click("Включить все три");
+                for(int i=0;i<4;i++)check(Reminder.enabled(a,i)==(i>0),"Separate diary reminders");
+            });
+            capture("reminders");
+            screen("reminder tap", () -> {
+                a.box.findViewWithTag("diary-toggle-2").performClick();
+                check(Reminder.enabled(a,1) && !Reminder.enabled(a,2) && Reminder.enabled(a,3),"Independent toggles");
+                click("Выключить все три");
+                for(int i=0;i<4;i++)check(!Reminder.enabled(a,i),"Disable reminders");
+                a.setIntent(Reminder.diaryIntent(a));
+                check(Reminder.openIfRequested(a) && find(a.box,"Сохранить оценку")!=null && !Reminder.openIfRequested(a),"Diary routing");
+                click("10");
+            });
+            capture("checkin");
+            screen("quick entry", () -> {
+                int count=a.entries().length();
+                click("Сохранить оценку");
+                check(a.entries().length()==count+1 && a.entries().getJSONObject(count).getInt("after")==10,"Quick entry saved once");
+                TextView mean=a.box.findViewWithTag("day-mean");
+                check(mean.getText().toString().endsWith("· 10"), "Missing ratings ignored");
+            });
             screen("help", a::help);
             screen("vault", this::records);
             Journal journal = new Journal(a);
@@ -251,15 +282,22 @@ public final class Smoke extends Instrumentation {
                 journal.open();
             });
             capture("calendar");
-            screen("week", () -> click("Неделя"));
+            screen("week", () -> {
+                click("Неделя");
+                TextView day=a.box.findViewWithTag("day-"+LocalDate.now());
+                check(day.getText().toString().endsWith("6,3✓"),"Weekly average");
+            });
             screen("year", () -> click("Год"));
             screen("month", () -> click("Месяц"));
             screen("day", () -> {
                 TextView day=a.box.findViewWithTag("day-"+LocalDate.now());
-                check(day.getText().toString().endsWith("2✓"),"Daily mark");
+                check(day.getText().toString().endsWith("6,3✓"),"Daily mark");
                 day.performClick();
                 check(find(a.box,"До 7   →   после 2")!=null,"Day detail");
+                TextView mean=a.box.findViewWithTag("day-mean");
+                check(mean.getText().toString().equals("Средний балл за день · 6,3"),"Daily mean for 2, 7 and 10");
             });
+            capture("daymean");
             screen("statistics", () -> click("Динамика тревоги и состояния"));
             mindfulPaths();
             fiveDigits();
@@ -991,6 +1029,8 @@ public final class Smoke extends Instrumentation {
         awaitText("Пауза",2000);
         screen("finish shared action",()->{click("Продолжить");click("Готово");});
         screen("home again",a::home);
+        stage="motion preview";
+        Log.i("RyadomTest", stage);
         motionPreview();
         screen("turn off",()->{
             click("Кто рядом");
@@ -1069,6 +1109,7 @@ public final class Smoke extends Instrumentation {
 
     private void screen(String name, Step transition) throws Throwable {
         stage = name;
+        Log.i("RyadomTest", name);
         ui(() -> {
             transition.run();
             a.getWindow().getDecorView().requestLayout();
