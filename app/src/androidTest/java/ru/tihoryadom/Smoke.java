@@ -963,7 +963,34 @@ public final class Smoke extends Instrumentation {
         }
     }
 
+    private void checkSurfaces(){
+        // Check the actual composited pixels on a density-independent design surface.
+        Together demo=new Together(a,"water");
+        Bitmap canvas=Bitmap.createBitmap(320,210,Bitmap.Config.ARGB_8888);
+        canvas.setDensity(Bitmap.DENSITY_NONE);
+        Canvas out=new Canvas(canvas);
+        canvas.eraseColor(0xfffaf4dd);
+        demo.drawScene(out,0,"water",0,false);
+        // The entire eye area is clear of the tap. The basin lies below the hands.
+        int rim=canvas.getPixel(146,188);
+        check(android.graphics.Color.green(rim)>android.graphics.Color.red(rim)+5,"Basin missing below stream");
+        int green=0;
+        for(int x=164;x<220;x++) for(int y=71;y<94;y++){
+            int col=canvas.getPixel(x,y);
+            if(android.graphics.Color.green(col)>android.graphics.Color.blue(col)+55)green++;
+        }
+        check(green>600,"Faucet covers Mint");
+        canvas.eraseColor(0xfffaf4dd);
+        demo.drawScene(out,0,"support",0,false);
+        for(int x:new int[]{93,160,227}){
+            int mat=canvas.getPixel(x,188);
+            check(android.graphics.Color.red(mat)>android.graphics.Color.blue(mat)+42,"Mat not under feet");
+        }
+        canvas.recycle();
+    }
+
     private void motionPreview() throws Throwable {
+        ui(this::checkSurfaces);
         Bitmap feelings=Bitmap.createBitmap(900,660,Bitmap.Config.ARGB_8888);
         ui(()->{
             String[] labels={"Гнев","Стыд","Грусть","Страх","Радость","Вина"};
@@ -1018,6 +1045,10 @@ public final class Smoke extends Instrumentation {
                     case 4 -> Squat.stretch(action,i*.2f);
                 }
                 action.restore();
+            }
+            if(i==10){
+                Bitmap poses=muscles.copy(Bitmap.Config.ARGB_8888,false);
+                writeImage("poses",poses);
             }
             writeImage("movement"+i,demo);
             writeImage("muscles"+i,muscles);

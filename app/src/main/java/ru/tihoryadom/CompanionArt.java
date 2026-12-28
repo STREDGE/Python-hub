@@ -155,9 +155,20 @@ final class CompanionArt {
         }
     }
 
+    private Path mintCheek;
     boolean feltHead(Canvas c,float t){
         if(!available)return false;
-        if(kind==0)part(c,2,2.1f*(float)Math.sin(t),385,800,false);
+        if(kind==0){
+            // Carry the leaf's own veins over the resting hand when both arms are active.
+            // Keep the entire scalloped edge and point of the leaf visible above the collar.
+            if(mintCheek==null)mintCheek=contour(138,587, 196,592,221,519,278,539,
+                    326,558,304,629,281,671, 250,718,220,721,180,704, 163,681,132,631,138,587);
+            c.save();c.rotate(2.1f*(float)Math.sin(t),385,800);
+            c.drawPath(parts[2],wool);
+            c.clipPath(parts[2]);c.clipPath(mintCheek);
+            c.translate(686,32);c.scale(-.96f,.96f);
+            c.drawRect(322,480,598,745,wool);c.restore();
+        }
         else if(kind==2)part(c,1,4*(float)Math.sin(t),365,472,false);
         else pose(c,t,false);
         return true;

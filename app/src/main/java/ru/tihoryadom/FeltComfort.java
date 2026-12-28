@@ -75,7 +75,7 @@ final class FeltComfort {
                 float x=rng.nextFloat()*192, y=rng.nextFloat()*192;
                 float dx=rng.nextFloat()*10-5, dy=rng.nextFloat()*6-4;
                 p.setStrokeWidth(.6f+1.6f*rng.nextFloat());
-                p.setColor(rng.nextBoolean()?0x48fffce9:0x343a291c);
+                p.setColor(rng.nextBoolean()?0x2bfffce9:0x223a291c);
                 c.drawLine(x,y,x+dx,y+dy,p);
             }
             return b;

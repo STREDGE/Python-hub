@@ -9,8 +9,8 @@ final class Muscle {
     private static final int INK = 0xff534735, IVORY = 0xfffff2d4;
     private static final int[] TOP = {0xff729c8d, 0xff819eb2, 0xffc9897a, 0xffa08699};
     private static final int[] HAND = {0xff8a9b35, 0xfff9a94f, 0xffdfac55, 0xffbca365};
-    private static final float[] CX = {365,1090,355,940}, CY = {333,399,344,358};
-    private static final float[] SCALE = {.105f,.097f,.091f,.133f};
+    private static final float[] CX = {365,1090,355,940}, CY = {396,399,344,358};
+    private static final float[] SCALE = {.101f,.097f,.091f,.133f};
     private static final Shader.TileMode CLAMP = Shader.TileMode.CLAMP;
 
     private static Shader band(float l,float t,float r,float b,int... colors) {
@@ -36,7 +36,7 @@ final class Muscle {
         Random seed=new Random(64031);
         for(int i=0;i<2400;i++){
             float x=seed.nextFloat()*128,y=seed.nextFloat()*128;
-            thread.setColor(seed.nextBoolean()?0x4efff6df:0x392a190e);
+            thread.setColor(seed.nextBoolean()?0x22fff6df:0x192a190e);
             thread.setStrokeWidth(.8f+seed.nextFloat()*1.5f);
             out.drawLine(x,y,x+seed.nextFloat()*9-4.5f,y+seed.nextFloat()*7-3.5f,thread);
         }
@@ -259,15 +259,7 @@ final class Muscle {
             c.scale(SCALE[friend],SCALE[friend]);
             c.translate(-CX[friend],-CY[friend]);
             path.rewind();
-            if(friend==0){
-                float sway=2.1f*(float)Math.sin(clock);
-                c.rotate(sway,385,800);
-                path.moveTo(20,0);path.lineTo(720,0);path.lineTo(720,390);
-                path.cubicTo(610,622,425,689,295,556);
-                path.quadTo(211,485,20,510);path.close();
-                c.clipPath(path);
-                c.rotate(-sway,385,800);
-            } else if(friend==1){
+            if(friend==1){
                 path.moveTo(700,20);path.lineTo(1490,20);path.lineTo(1490,490);
                 path.cubicTo(1330,635,1196,683,1081,682);
                 path.cubicTo(964,681,875,651,700,501);path.close();

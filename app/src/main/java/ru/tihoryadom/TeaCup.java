@@ -115,7 +115,7 @@ final class TeaCup {
                     float u=x+rng.nextFloat()*2, v=y+rng.nextFloat()*2;
                     curl.rewind();curl.moveTo(u,v);
                     curl.quadTo(u+.5f*dx-bend*dy,v+.5f*dy+bend*dx,u+dx,v+dy);
-                    stroke(curl,rng.nextBoolean()?0x52fff8dc:0x412d2518,.14f+.22f*rng.nextFloat());
+                    stroke(curl,rng.nextBoolean()?0x37fff8dc:0x2a2d2518,.14f+.22f*rng.nextFloat());
                 }
             }
             p.setXfermode(null);

@@ -37,7 +37,7 @@ final class Practice {
         "Попробуй подержать ладони под прохладной водой. Как меняется ощущение на коже?",
         "Если хочется, накинь плед или обними себя. Где чувствуется тепло?",
         "Сделай маленький глоток воды или знакомого напитка. Что остаётся на языке?",
-        "Заметь знакомый приятный запах рядом. Дыши как обычно. На что похож этот запах?",
+        "Заметь приятный запах. Дыши как обычно. На что он похож?",
         "Найди один близкий звук, затем один далёкий. К какому хочется прислушаться?",
         "Почувствуй, как стопы опираются на пол. Можно стоять или сидеть.",
         "Коснись ладонью ткани или края стола. Поверхность гладкая или шершавая, тёплая или прохладная?"
@@ -260,7 +260,11 @@ final class Practice {
             image = new Illustration(this);
             boolean shared = a.companions.current()!=null;
             image.setTag("guided-scene");
-            a.add(image, id.equals("joy") || manual ? shared ? 206 : 126 : 200);
+            // Keep the controls next to the note without shrinking its type.
+            int height=a.getResources().getConfiguration().screenHeightDp;
+            int sceneHeight=Math.max(138,Math.min(206,Math.round(height*.21f)));
+            int clockHeight=Math.max(158,Math.min(200,Math.round(height*.235f)));
+            a.add(image, id.equals("joy") || manual ? shared ? sceneHeight : 126 : clockHeight);
             caption = Guide.note(a,"","");
             heading = a.box.findViewWithTag("note-title");
             pause = a.button("Приостановить", this::toggle);

@@ -31,6 +31,9 @@ final class FeltWater {
     private static final Shader HEAT=round(0,0,1,0xe5ffdd82,0x80ffa33d,0x00ff922c);
     private static final Shader STREAM=band(122,0,138,0,0xff3983a5,0xff93d8e6,0xffd0f7f5,0xff6ec8e1,0xff438cad);
     private static final Shader BEAD=round(-1,-1,6,0xffeffffc,0xff81d5e5,0xff3690b7);
+    // The cached layers are supersampled at 3x. Use scene units regardless of bitmap density.
+    private static final RectF MAT=new RectF(50,166,270,204);
+    private static final RectF SINK=new RectF(40,46,225,204);
     private static final Paint BITMAP=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
@@ -53,7 +56,7 @@ final class FeltWater {
             for(int i=0;i<2600;i++){
                 float x=rng.nextFloat()*144,y=rng.nextFloat()*144;
                 float dx=rng.nextFloat()*9-4.5f,dy=rng.nextFloat()*9-4.5f;
-                thread.setColor(rng.nextBoolean()?0x48fffbe5:0x35332112);
+                thread.setColor(rng.nextBoolean()?0x28fffbe5:0x20332112);
                 thread.setStrokeWidth(.6f+rng.nextFloat()*1.7f);
                 c.drawLine(x,y,x+dx,y+dy,thread);
                 if(x<5 || x>139)c.drawLine(x+(x<5?144:-144),y,x+dx+(x<5?144:-144),y+dy,thread);
@@ -123,7 +126,7 @@ final class FeltWater {
     }
 
     void standing(Canvas c,MainActivity a,int kind,float phase,int emotion){
-        c.drawBitmap(Cushion.IMAGE,50,166,BITMAP);
+        c.drawBitmap(Cushion.IMAGE,null,MAT,BITMAP);
         // CompanionArt's local floor lies 35 source pixels above the frame
         // bottom. Align it with the cushion, leaving both original feet intact.
         float scale=Math.min(168f/776f,176f/HEIGHT[kind]);
@@ -221,7 +224,7 @@ final class FeltWater {
     }
 
     void water(Canvas c,int kind,float x,float phase){
-        c.drawBitmap(Basin.IMAGE,40,46,BITMAP);
+        c.drawBitmap(Basin.IMAGE,null,SINK,BITMAP);
         float drift=3*(float)Math.sin(phase), y=138+2*(float)Math.sin(phase*2);
         // Rotate both shoulders around the same pivot as the felt photograph.
         float tilt=(float)Math.toRadians(-6+2*Math.sin(phase));
