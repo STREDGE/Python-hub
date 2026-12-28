@@ -21,6 +21,44 @@ final class Feelings {
         {"Что сейчас радует тебя?","Как ты ощущаешь радость в теле?","Что из этого момента хочется запомнить или с кем-то разделить?"},
         {"С чем связано чувство вины?","Что зависело от тебя, а что было вне твоей власти?","Если хочется что-то исправить, какой небольшой шаг возможен?"}
     };
+    private static final class Support {
+        final String words, action, scene, start, next, message;
+        Support(String words,String action,String scene,String start,String next,String message){
+            this.words=words;this.action=action;this.scene=scene;
+            this.start=start;this.next=next;this.message=message;
+        }
+    }
+
+    private static final Support[] HELP={
+        new Support("Злиться можно. У тебя есть время решить, как поступить.",
+            "Взять паузу","rest","Если можешь, отложи ответ на несколько минут. Почувствуй, на что опираются руки.",
+            "Что сейчас важно защитить? Можно обдумать ответ чуть позже.",
+            "Мне нужно немного времени. Можешь выслушать меня без советов?"),
+        new Support("Тебе можно относиться к себе бережно, даже когда стыдно.",
+            "Подобрать добрые слова","care","Представь, что близкий человек рассказал тебе о похожей ситуации.",
+            "Какие слова поддержки хочется сказать? Попробуй сказать их и себе.",
+            "Мне непросто об этом говорить. Можешь просто выслушать меня?"),
+        new Support("Можно погрустить столько, сколько тебе нужно. Необязательно сейчас себя подбадривать.",
+            "Устроиться уютнее","hug","Найди удобную опору для спины. Если хочется тепла, накинь плед или обними себя.",
+            "Побудь так немного. Можно ничего не менять.",
+            "Мне грустно. Можешь немного побыть со мной, даже просто помолчать?"),
+        new Support("Когда страшно, можно попросить кого-то побыть рядом. Тебе не нужно справляться со всем в одиночку.",
+            "Почувствовать опору","support","Если здесь безопасно, почувствуй пол под ногами или опору под спиной.",
+            "Оглянись и найди один знакомый предмет. Заметь его форму и цвет.",
+            "Мне сейчас страшно. Побудешь немного со мной рядом или на связи?"),
+        new Support("Как хорошо, что есть место для радости. Можно просто побыть в этом моменте.",
+            "Запомнить этот момент","look","Заметь одну деталь, к которой захочется вернуться. Это может быть звук, цвет или чьи-то слова.",
+            "Если хочется, придумай этому моменту короткое название.",
+            "Хочется поделиться с тобой чем-то радостным. Есть минутка?"),
+        new Support("С чувством вины бывает непросто. Можно бережно разобраться в том, что зависело от тебя.",
+            "Разобраться в ситуации","write","Назови про себя одну вещь, на которую можно было повлиять, и одну, которая была вне твоей власти.",
+            "Если хочется что-то исправить, какой маленький шаг тебе сейчас по силам?",
+            "Мне важно обдумать одну ситуацию. Можешь выслушать меня?"),
+        new Support("Необязательно сразу находить слова. Можно дать себе немного времени.",
+            "Заметить одно ощущение","fabric","Почувствуй ткань одежды или поверхность под ладонью.",
+            "Что ты замечаешь? Можно просто побыть с этим ощущением.",
+            "Пока трудно объяснить, что со мной происходит. Побудешь со мной немного?")
+    };
     private final MainActivity a;
     private final String[] detail={"","","","","",""};
     private final String[][] drafts=new String[6][3];
@@ -67,24 +105,56 @@ final class Feelings {
             value->{if(choice<0)other=value;else detail[choice]=value;});
         words.setTag("feeling-detail");
         if(choice==1)a.soft("Мне ближе чувство вины",()->refine(5));
-        if(choice<0){
-            a.text("Можно заметить одно ощущение в теле или просто сделать паузу.");
-            a.soft("Сохранить для психолога",()->{
-                if(other.trim().isEmpty()){words.setError("Напиши пару слов или заверши без записи");return;}
-                save(other.trim());
-            });
+        Guide.rail(a,a.button("Дальше",()->support(choice)),
+                a.soft("Выбрать другое чувство",this::open),
+                a.soft("Завершить без записи",a::finishExercise));
+        a.say("Если хочется, опиши чувство своими словами. Нажми «Дальше», чтобы выбрать поддержку.");
+    }
+
+    private void support(int choice){
+        Support help=HELP[choice<0?6:choice];
+        String title=choice<0?"Пока не знаю":NAMES[choice];
+        a.page(title,()->refine(choice));
+        Guide.note(a,"Минутка для себя",help.words).setTag("feeling-support");
+        if(a.companions.current()!=null){
+            Together buddy=new Together(a,"care");
+            buddy.guest((choice+5)%4);
+            a.add(buddy,126);
         }
-        Button back=a.soft("Выбрать другое чувство",this::open);
-        Button finish=a.soft("Завершить без записи",a::finishExercise);
-        if(choice<0)Guide.rail(a,back,finish);
-        else{
-            Guide.rail(a,a.button("К вопросам",()->questions(choice)),back,finish);
-            a.say("Если хочется, опиши чувство своими словами. Можно сразу перейти к вопросам.");
+        a.text("Что тебе сейчас ближе?");
+        a.button(help.action,()->act(choice,help,false)).setTag("feeling-action");
+        String talk=choice==4?"Поделиться радостью":choice==2 || choice==3 || choice<0
+                ?"Попросить побыть рядом":"Поговорить с близким";
+        a.soft(talk,()->act(choice,help,true)).setTag("feeling-contact");
+        Button reflect;
+        if(choice>=0)reflect=a.soft("К вопросам",()->questions(choice));
+        else reflect=a.soft("К описанию",()->refine(choice));
+        if(choice<0 && !other.trim().isEmpty())a.soft("Сохранить для психолога",()->save(other.trim()));
+        Guide.rail(a,reflect,a.soft("Выбрать другое чувство",this::open),
+                a.soft("Завершить без записи",a::finishExercise));
+        a.say(help.words+" Что тебе сейчас ближе? "+help.action+" или "+talk.toLowerCase(java.util.Locale.ROOT)+"?");
+    }
+
+    private void act(int choice,Support help,boolean talk){
+        a.practicePage(choice<0?"Пока не знаю":NAMES[choice],()->support(choice),talk?"talk":help.scene);
+        Together buddy=a.box.findViewWithTag("together-"+(talk?"talk":help.scene));
+        if(buddy!=null)buddy.guest(!talk && choice==3 ? 0 : (choice+6)%4);
+        if(talk){
+            String start="Выбери человека, с которым тебе спокойно. Можно начать с таких слов.";
+            Guide.note(a,"Слова для разговора",start,"«"+help.message+"»");
+            Guide.rail(a,a.soft("Написать сообщение",()->Moments.contact(a,true,help.message)),
+                    a.soft("Позвонить",()->Moments.contact(a,false,help.message)));
+            a.text("Откроется черновик SMS или набор номера. Получателя выбираешь ты. Ничего не отправится автоматически.");
+            a.say(start+" "+help.message);
+        }else{
+            Guide.note(a,help.action,help.start,help.next);
+            a.say(help.start+" "+help.next);
         }
+        Guide.rail(a,a.soft("К поддержке",()->support(choice)),a.button("Как я сейчас?",a::finishExercise));
     }
 
     private void questions(int choice){
-        a.practicePage(NAMES[choice],()->refine(choice),"care");
+        a.practicePage(NAMES[choice],()->support(choice),"care");
         String extra=detail[choice].trim();
         if(!extra.isEmpty())a.card(extra);
         Guide.note(a,null,"Можно ответить мысленно или записать то, чем хочется поделиться.");
@@ -105,7 +175,7 @@ final class Feelings {
             save(note.toString());
         });
         a.text("Заметка останется на телефоне. Приложение никому её не отправляет.");
-        Guide.rail(a,a.soft("Выбрать другое чувство",this::open),save,finish);
+        Guide.rail(a,a.soft("К поддержке",()->support(choice)),a.soft("Выбрать другое чувство",this::open),save,finish);
         a.say(QUESTIONS[choice][0]);
     }
 

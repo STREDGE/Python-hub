@@ -15,6 +15,7 @@ final class ColoringPage extends ViewGroup {
     static final int[] COLORS={0xffe9746c,0xfff6cf60,0xfff29bc8,0xff79b88a,0xfffffef9,0xff7faed8};
     static final String[] NAMES={"Красный","Жёлтый","Розовый","Зелёный","Белый","Синий"};
     private final int[] colors;
+    private final boolean[] bees=new boolean[COUNT];
     private final Bitmap illustration;
     private final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF area=new RectF();
@@ -49,6 +50,21 @@ final class ColoringPage extends ViewGroup {
         return grid;
     }
 
+    // A row has at most three targets since they never touch horizontally.
+    // Replace one distractor per row, avoiding a vertical pair of bumblebees.
+    private void placeBees(int target,Random random){
+        int previous=-1;
+        int[] available=new int[SIDE];
+        for(int row=0;row<SIDE;row++){
+            int count=0;
+            for(int col=0;col<SIDE;col++){
+                if(col!=previous && colors[row*SIDE+col]!=target)available[count++]=col;
+            }
+            previous=available[random.nextInt(count)];
+            bees[row*SIDE+previous]=true;
+        }
+    }
+
     ColoringPage(MainActivity a,int scene,int target,IntConsumer select){
         super(a);
         setTag("color-board");
@@ -57,24 +73,38 @@ final class ColoringPage extends ViewGroup {
         setSoundEffectsEnabled(false);
         Random random=new Random();
         colors=layoutFor(target,random);
-        illustration=Motifs.render(scene,colors,random);
+        if(scene==1)placeBees(target,random);
+        illustration=Motifs.render(scene,colors,bees,random);
         for(int i=0;i<COUNT;i++){
             int index=i;
-            View item=new View(a){
-                @Override public CharSequence getAccessibilityClassName(){return Button.class.getName();}
-            };
+            String position=", ряд "+(1+i/SIDE)+", место "+(1+i%SIDE);
+            View item;
+            if(bee(i)){
+                // Consume taps like a miss, without a click action, selection or chime.
+                item=new View(a){
+                    @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){return true;}
+                };
+                item.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+                item.setContentDescription("Шмель"+position+". Искать нужно только бантики.");
+            }else{
+                item=new View(a){
+                    @Override public CharSequence getAccessibilityClassName(){return Button.class.getName();}
+                };
+                item.setFocusable(true);
+                item.setContentDescription(NAMES[colors[i]]+" цвет"+position);
+                item.setOnClickListener(v->select.accept(index));
+                item.setOnFocusChangeListener((v,focused)->invalidate());
+            }
             item.setSoundEffectsEnabled(false);
-            item.setFocusable(true);
-            item.setContentDescription(NAMES[colors[i]]+" цвет, ряд "+(1+i/SIDE)+", место "+(1+i%SIDE));
-            item.setOnClickListener(v->select.accept(index));
-            item.setOnFocusChangeListener((v,focused)->invalidate());
             addView(item,new LayoutParams(1,1));
         }
     }
 
+    boolean bee(int i){return bees[i];}
     int color(int i){return colors[i];}
     boolean marked(int i){return getChildAt(i).isSelected();}
     void mark(int i){
+        if(bee(i))return;
         hint=-1;
         View item=getChildAt(i);
         item.setEnabled(false);
@@ -83,6 +113,7 @@ final class ColoringPage extends ViewGroup {
         invalidate();
     }
     void hint(int i){
+        if(bee(i))return;
         hint=i;
         getChildAt(i).announceForAccessibility(getChildAt(i).getContentDescription());
         invalidate();

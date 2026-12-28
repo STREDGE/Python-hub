@@ -14,22 +14,30 @@ import java.util.Locale;
 final class Reflect {
     private static final String TITLE = "Опора · 5–4–3–2–1";
     private static final Locale RUSSIAN = new Locale("ru", "RU");
-    private static final String[] SCENES = {"look", "fabric", "music", "smell", "tea"};
+    private static final String[] SCENES = {"look", "fabric", "listen", "smell", "tea"};
     private static final String[] TITLES = {
         "5 предметов", "4 прикосновения", "3 звука", "2 запаха", "1 вкус или ощущение"
     };
     private static final String[] GUIDES = {
-        "Оглянись и найди пять предметов. Заметь цвет или форму каждого. Отмечай их по одному.",
-        "Коснись четырёх безопасных поверхностей рядом. Почувствуй, какие они на ощупь. Можно начать с рукава.",
-        "Прислушайся и отметь три звука. Какие из них совсем близко, а какие доносятся издалека?",
-        "Заметь два запаха вокруг. Если запахов нет, можно вспомнить знакомые ароматы или пропустить шаг.",
-        "Заметь один вкус во рту. Можно сделать глоток воды или выбрать одно ощущение, например тепло ладоней."
+        "Оглянись и найди пять предметов вокруг себя.",
+        "Коснись четырёх безопасных поверхностей рядом.",
+        "Прислушайся и отметь три звука.",
+        "Попробуй уловить два запаха.",
+        "Заметь один вкус во рту."
+    };
+    private static final String[] HINTS = {
+        "Заметь цвет или форму каждого предмета.",
+        "Можно начать с рукава. Какой он на ощупь?",
+        "Какие звуки слышны рядом, а какие вдали?",
+        "Можно вспомнить знакомые ароматы или пропустить шаг.",
+        "Можно сделать глоток воды или почувствовать тепло ладоней."
     };
     private static final String[] MARKERS = {
         "Вижу предмет", "Чувствую прикосновение", "Слышу звук", "Замечаю запах", "Замечаю ощущение"
     };
 
     private final MainActivity a;
+    private GroundClock clock;
 
     Reflect(MainActivity activity) {
         a = activity;
@@ -45,15 +53,17 @@ final class Reflect {
         a.page(TITLE, a::choose);
         if (a.companions.current() != null) {
             Together buddy = new Together(a, "support");
+            buddy.guest(0);
             buddy.setTag("together-support");
             a.add(buddy, 125);
         }
         LocalDate today = LocalDate.now();
         String date = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", RUSSIAN));
-        String intro = "Почувствуй стопы на полу или опору под спиной. Назови про себя, где ты сейчас и какой сегодня день.";
-        Guide.note(a, "Сначала найди опору", intro).setTextSize(21);
+        String intro = "Почувствуй стопы на полу или опору под спиной.";
+        String prompt = "Оглянись. Где ты сейчас? Какой сегодня день?";
+        Guide.note(a, "Найди опору", intro, prompt);
         calendar(today, date);
-        controls(a.button("Начать", () -> step(0)), intro + " Сегодня " + date + ".");
+        controls(a.button("Начать", () -> { clock = new GroundClock(a); step(0); }), intro + " " + prompt + " Сегодня " + date + ".");
     }
 
     private void calendar(LocalDate today, String date) {
@@ -96,8 +106,14 @@ final class Reflect {
             return;
         }
         int target = GUIDES.length - index;
-        a.practicePage(TITLE, a::choose, SCENES[index]);
-        Guide.note(a, TITLES[index], GUIDES[index]).setTextSize(21);
+        a.page(TITLE, a::choose);
+        clock.attach();
+        Guide.note(a, TITLES[index], GUIDES[index], HINTS[index]);
+        if(a.companions.current()!=null){
+            Together buddy=new Together(a,SCENES[index]);
+            buddy.guest(new int[]{2,0,1,2,3}[index]);
+            a.add(buddy,112);
+        }
         TextView progress = a.label("Отмечено 0 из " + target, 18);
         progress.setGravity(Gravity.CENTER);
         progress.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -106,14 +122,12 @@ final class Reflect {
             if (++count[0] == target) step(index + 1);
             else progress.setText("Отмечено " + count[0] + " из " + target);
         });
-        controls(a.soft("Пропустить шаг", () -> step(index + 1)), GUIDES[index]);
+        controls(a.soft("Пропустить шаг", () -> step(index + 1)), GUIDES[index] + " " + HINTS[index]);
     }
 
     private void closeGrounding() {
-        a.practicePage(TITLE, a::choose, "care");
-        String outro = "Почувствуй опору ещё раз. Оглянись и назови про себя место и сегодняшний день. Как тебе сейчас?";
-        Guide.note(a, "Снова здесь", outro).setTextSize(21);
-        controls(null, outro);
+        a.showFeedback("Снова здесь. Спасибо, что уделяешь себе время.",
+                "Почувствуй опору ещё раз. Как тебе сейчас?");
     }
 
     private void controls(Button next, String prompt) {

@@ -1,7 +1,6 @@
 package ru.tihoryadom;
 
 import android.graphics.*;
-import android.view.View;
 import java.util.Random;
 
 /** Original paper-and-gouache motifs. A board is painted only when its round changes. */
@@ -72,6 +71,48 @@ final class Motifs {
         fill(color);c.drawRoundRect(-7,-8,7,7,5,5,p);
         line(edge,1.6f);c.drawRoundRect(-7,-8,7,7,5,5,p);
         arc(-3,-4,-1,-5,2,-4,0x8cfff9dc,2);
+    }
+
+    private void bumblebee(Random random){
+        c.rotate(random.nextFloat()*18-9);
+        if(random.nextBoolean())c.scale(-1,1);
+        // Two pale wings, joined behind the body.
+        Path wing=new Path();
+        wing.moveTo(-2,-4);
+        wing.cubicTo(-17,-8,-30,-24,-19,-29);
+        wing.cubicTo(-8,-34,-2,-18,-2,-4);
+        wing.close();
+        solid(wing,0xffd5e7e4,0xff776450,1.55f);
+        arc(-19,-24,-13,-23,-7,-13,0xfffcfaea,2.4f);
+        wing.rewind();
+        wing.moveTo(-5,-5);
+        wing.cubicTo(-6,-19,0,-36,10,-30);
+        wing.cubicTo(20,-24,8,-11,-5,-5);
+        wing.close();
+        solid(wing,0xffe6f4ee,0xff776450,1.55f);
+        arc(2,-17,9,-21,8,-26,0xfffffef2,2.5f);
+
+        // Tucked feet, tufted tail and curled feelers.
+        arc(-11,20,-13,28,-19,26,DARK,2.4f);
+        arc(6,21,6,28,2,29,DARK,2.4f);
+        arc(-25,7,-29,9,-33,6,DARK,3.8f);
+        arc(14,-4,13,-13,18,-17,DARK,1.8f);dot(18,-17,2.3f,DARK);
+        arc(21,0,23,-12,29,-11,DARK,1.8f);dot(29,-11,2.3f,DARK);
+
+        Path body=new Path();
+        body.addOval(-28,-10,28,25,Path.Direction.CW);
+        solid(body,0xfff3b443,DARK,1.8f);
+        c.save();c.clipPath(body);
+        oval(-28,-13,29,19,0xffffd260);
+        arc(-15,-11,-25,7,-14,26,DARK,7.4f);
+        arc(0,-12,-9,7,0,27,DARK,8.5f);
+        arc(-25,11,-9,31,26,13,0x35642d21,5);
+        arc(-14,-3,-12,-5,-8,-5,0xb7fff7cc,2.4f);
+        oval(3,-4,25,17,0x65ffe895);
+        c.restore();
+        c.translate(14,7);
+        c.scale(.83f,.88f);
+        face(0);
     }
 
     private void star(){
@@ -158,7 +199,7 @@ final class Motifs {
         p.setShader(null);
     }
 
-    static Bitmap render(int scene,int[] colors,Random random){
+    static Bitmap render(int scene,int[] colors,boolean[] bees,Random random){
         Bitmap picture=Bitmap.createBitmap(1000,1000,Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(picture);c.scale(2.5f,2.5f);
         Motifs m=new Motifs(c);
@@ -169,35 +210,12 @@ final class Motifs {
         for(int i=0;i<colors.length;i++){
             c.save();
             c.translate(40+i%5*80,40+i/5*80);
-            m.paint(scene,colors[i],random);
+            if(scene==1 && bees[i])m.bumblebee(random);
+            else m.paint(scene,colors[i],random);
             c.restore();
         }
         m.grain();
         return picture;
     }
 
-    static final class Bee extends View {
-        Bee(MainActivity a){super(a);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
-        @Override protected void onDraw(Canvas c){
-            c.save();
-            c.scale(getWidth()/116f,getHeight()/54f);c.translate(82,31);
-            Motifs m=new Motifs(c);
-            m.line(0xff8b704b,1.4f);
-            m.p.setPathEffect(new DashPathEffect(new float[]{3,4},0));
-            Path loop=new Path();
-            loop.moveTo(-79,4);loop.cubicTo(-50,28,-30,-24,-48,-16);
-            loop.cubicTo(-67,-10,-50,20,-21,6);
-            c.drawPath(loop,m.p);m.p.setPathEffect(null);
-            c.rotate(-14);
-            m.oval(-12,-27,1,-6,0xfffef9eb);m.oval(-2,-24,11,-6,0xfffffbf4);
-            m.line(0xff987458,1.3f);c.drawOval(-12,-27,1,-6,m.p);c.drawOval(-2,-24,11,-6,m.p);
-            m.oval(-19,-11,17,11,0xfff1bc53);
-            m.line(DARK,1.6f);c.drawOval(-19,-11,17,11,m.p);
-            m.arc(-11,-9,-16,-2,-11,9,DARK,4);
-            m.arc(-3,-9,-7,0,-3,9,DARK,4);
-            m.arc(10,-10,11,-18,17,-18,DARK,1.3f);m.dot(17,-18,2,DARK);
-            c.translate(10,0);c.scale(.66f,.66f);m.face(0);
-            c.restore();
-        }
-    }
 }

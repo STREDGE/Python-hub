@@ -37,10 +37,10 @@ final class Practice {
         "Попробуй подержать ладони под прохладной водой. Как меняется ощущение на коже?",
         "Если хочется, накинь плед или обними себя. Где чувствуется тепло?",
         "Сделай маленький глоток воды или знакомого напитка. Что остаётся на языке?",
-        "Заметь знакомый приятный запах рядом. Дыши как обычно. Как бы ты описал этот запах?",
+        "Заметь знакомый приятный запах рядом. Дыши как обычно. На что похож этот запах?",
         "Найди один близкий звук, затем один далёкий. К какому хочется прислушаться?",
-        "Почувствуй стопы на полу или спину на опоре. Заметь точки соприкосновения.",
-        "Коснись рукава или края стола. Поверхность гладкая или шершавая, тёплая или прохладная?"
+        "Почувствуй, как стопы опираются на пол. Можно стоять или сидеть.",
+        "Коснись ладонью ткани или края стола. Поверхность гладкая или шершавая, тёплая или прохладная?"
     };
     private static final String[] ZONES = {"Кисти", "Плечи", "Лицо", "Живот", "Бёдра", "Стопы"};
     private static final String[] TENSE = {
@@ -61,7 +61,7 @@ final class Practice {
     void open(String id) {
         switch (id) {
             case "breath":
-                a.practicePage("Дыхание", a::choose, "rest");
+                a.page("Дыхание", a::choose);
                 Guide.note(a,"В своём ритме","Вдох на четыре счёта, задержка на два и выдох на четыре. Следи за цветком и слушай счёт.");
                 a.card("Дыши без усилия. Если задержка некомфортна, сразу выдыхай. При головокружении остановись и дыши как обычно.");
                 a.button("Начать 4–2–4 · 1 мин", () -> breathe(true));
@@ -85,7 +85,7 @@ final class Practice {
                 a.soft("Два круга · 7 мин", () -> body(7));
                 break;
             case "senses":
-                a.practicePage("Здесь и сейчас", a::choose, "hug");
+                a.practicePage("Здесь и сейчас", a::choose, "care");
                 Guide.note(a,null,"Обрати внимание на одно ощущение за раз. Можно выбрать любой шаг, пропустить остальные или закончить в любой момент.");
                 for (int i = 0; i < SENSES.length; i++) {
                     int start = i;
@@ -149,7 +149,7 @@ final class Practice {
     }
 
     private void joys() {
-        a.practicePage("Маленькие шаги", a::choose, "tea");
+        a.practicePage("Маленькие шаги", a::choose, "care");
         Guide.note(a,null,"Что сейчас по силам? Достаточно одного маленького действия. Можно закончить раньше.");
         String[] ideas = {
             "Посмотреть в окно и найти красивый цвет",
@@ -195,6 +195,7 @@ final class Practice {
 
     private void reflect(String action) {
         a.practicePage("Копилка радостей", a::choose, "write");
+        a.companions.praise("Как здорово, что нашлось немного времени для себя.",true);
         a.card(action);
         a.heading("Сколько было удовольствия?");
         a.text("0 — совсем не было, 10 — очень приятно. Можно оставить без оценки.");
@@ -265,7 +266,9 @@ final class Practice {
             pause = a.button("Приостановить", this::toggle);
             next = a.soft("", this::advance);
             Button repeat=a.soft("Повторить подсказку",()->a.say(paused?"Пауза":current().guide));
-            Button exit=a.soft("Выйти из практики", a::choose);
+            Button exit=a.soft("Выйти из практики", () -> {
+                if(id.equals("move") || breathing) end(); else a.choose();
+            });
             Guide.rail(a,next,pause,repeat,exit);
             a.onLeave(this::freeze);
             beginStep();
@@ -370,10 +373,15 @@ final class Practice {
         }
 
         void end() {
+            if (done) return;
             done = true;
             generation++;
             image.setKeepScreenOn(false);
             if (id.equals("joy")) reflect(steps.get(0).guide);
+            else if (breathing) a.showFeedback("Теперь можно дышать как обычно. Спасибо, что даёшь себе эту паузу.",
+                    "Как тебе после дыхания?",false);
+            else if (id.equals("move")) a.showFeedback(a.praise.care(),"Помогло ли тебе движение?");
+            else if (relaxing) a.showFeedback(a.praise.care(),"Как тебе после расслабления мышц?");
             else a.finishExercise();
         }
     }
@@ -385,7 +393,9 @@ final class Practice {
         private final Session session;
         private final Together friend=new Together(a,"care");
         private final String[] joys={"window","tea","music","write","walk","care"};
-        private final String[] senses={"water","hug","tea","smell","music","rest","fabric"};
+        private final String[] senses={"water","hug","tea","smell","listen","support","fabric"};
+        private final int[] senseHeroes={0,1,3,2,1,0,3};
+        private final int[] joyHeroes={2,3,1,0,2,1};
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
 
@@ -407,12 +417,6 @@ final class Practice {
 
         private void dot(float x, float y, float r, int c) { oval(x,y,r,r,c); }
 
-        private void line(float x, float y, float ex, float ey, float width, int c) {
-            paint.setColor(c);
-            paint.setStrokeWidth(width);
-            canvas.drawLine(x, y, ex, ey, paint);
-        }
-
         private Canvas canvas;
 
         @Override protected void onDraw(Canvas c) {
@@ -428,40 +432,31 @@ final class Practice {
             float t = session.elapsed() / 1000f;
             float part = session.manual ? 0 : Math.min(1f, t / step.seconds);
             boolean animate = ValueAnimator.areAnimatorsEnabled() && !session.paused;
-            boolean shared=a.companions.current()!=null;
+            boolean shared=!session.breathing && !session.relaxing && a.companions.current()!=null;
             boolean sharedScene=shared && (session.manual || session.id.equals("joy"));
             boolean motion=ValueAnimator.areAnimatorsEnabled() && a.companions.moving();
             float phase=motion?t*(float)(Math.PI/3):0;
-            if(session.id.equals("move") && step.pose<2){
+            if(session.id.equals("move")){
                 float moment=animate || session.paused?t:1.35f;
-                if(step.pose==0)Squat.draw(c,moment);else Squat.jump(c,moment);
+                switch(step.pose){
+                    case 0 -> Squat.draw(c,moment);
+                    case 1 -> Squat.jump(c,moment);
+                    case 2 -> Squat.walk(c,moment);
+                    case 3 -> Squat.run(c,moment);
+                    case 4 -> Squat.stretch(c,moment);
+                }
                 c.restore();canvas=null;
                 if(animate)postInvalidateDelayed(33);
                 return;
             }
             if(sharedScene){
                 String activity=session.manual?senses[step.pose]:joys[step.pose];
-                friend.frame(c,activity,phase,false);
+                int hero=session.manual?senseHeroes[step.pose]:joyHeroes[step.pose];
+                friend.drawScene(c,hero,activity,phase,false);
                 c.restore();
                 canvas=null;
                 if(animate && motion)postInvalidateDelayed(50);
                 return;
-            }
-            if(shared){
-                float lift=0, tilt=0;
-                if(motion && session.breathing){
-                    float amount=step.pose==0?part:step.pose==2?1-part:1;
-                    lift=amount*14;
-                }else if(motion && session.relaxing){
-                    lift=session.index%2==0?7:0;
-                }else if(motion && session.id.equals("move")){
-                    tilt=5f*(float)Math.sin(t*4);
-                    lift=9f*Math.abs((float)Math.sin(t*3));
-                }
-                c.save();c.translate(49,169-lift);c.rotate(tilt);c.translate(-47,-102);
-                a.companions.current().draw(c,94,102,phase);
-                c.restore();
-                c.translate(45,0);
             }
             if (session.breathing) {
                 float expansion = step.pose == 0 ? part : step.pose == 2 ? 1f-part : 1f;
@@ -470,9 +465,7 @@ final class Practice {
                 paint.setTextSize(27f);
                 c.drawText(Integer.toString(Math.min(step.seconds, (int) t + 1)), 160, 114, paint);
             } else if (session.relaxing) {
-                silhouette(step.pose, session.index % 2 == 0 && !session.paused);
-            } else if (session.id.equals("move")) {
-                movement(step.pose, animate || session.paused ? t : .75f);
+                Muscle.draw(c,step.pose,session.index % 2 == 0 && !session.paused,animate && motion?t:2f);
             } else {
                 flower(.85f, true);
             }
@@ -502,90 +495,6 @@ final class Practice {
             }
             dot(160,105,sun ? 30 : 21,MILK);
             if (sun) dot(160,105,19,GOLD);
-        }
-
-        private void silhouette(int zone, boolean tense) {
-            dot(160,105,94,PALE);
-            int hot = tense ? CLAY : LEAF;
-            int base = 0xff9cb697;
-            int glow = tense ? 0x60efa65d : 0x63739757;
-            line(160,51,160,103,42,base);
-            line(160,34,160,55,14,base);
-            dot(160,28,15,zone == 2 ? hot : base);
-            if (zone == 2) dot(160,28,22,glow);
-            for (int side = -1; side <= 1; side += 2) {
-                int shoulder = 160+side*22, hand = 160+side*39, hip = 160+side*10;
-                int foot = 160+side*17;
-                line(shoulder,58,hand,112,13,base);
-                line(160,54,shoulder,58,17,zone==1 ? hot : base);
-                dot(hand,114,8,zone==0 ? hot : base);
-                line(hip,111,foot,180,16,base);
-                line(hip,111,160+side*13,143,18,zone==4 ? hot : base);
-                line(foot,182,foot+side*8,185,10,zone==5 ? hot : base);
-                if (zone==0) dot(hand,114,15,glow);
-                if (zone==1) dot(shoulder,57,15,glow);
-                if (zone==4) oval(160+side*12,127,15,23,glow);
-                if (zone==5) dot(foot+side*4,183,12,glow);
-            }
-            if (zone==3) {
-                dot(160,94,24,glow);
-                oval(160,94,17,13,hot);
-            }
-        }
-
-        // Two equal bone lengths. The bend side selects elbow or knee direction.
-        private void joint(float x, float y, float endX, float endY, float length,
-                           float bend, float width, int color) {
-            float dx = endX-x, dy = endY-y;
-            float d = (float) Math.hypot(dx,dy);
-            float lift = bend*(float)Math.sqrt(Math.max(0, length*length-d*d*.25f))/Math.max(d,1);
-            float mx = (x+endX)*.5f + dy*lift, my = (y+endY)*.5f - dx*lift;
-            line(x,y,mx,my,width,color);
-            line(mx,my,endX,endY,width,color);
-        }
-
-        private void torso(float hipX, float hipY, float sx, float sy) {
-            float dx=sx-hipX, dy=sy-hipY;
-            float n = 20f / (float) Math.hypot(dx,dy);
-            line(hipX,hipY,sx,sy,23,LEAF);
-            dot(sx+n*dx,sy+n*dy,13,GOLD);
-        }
-
-        private void movement(int pose, float seconds) {
-            dot(160,105,93,PALE);
-            oval(160,186,95,5,0x36668255);
-            float wave = (float) Math.sin(seconds*1.6f);
-            if (pose == 4) {
-                float sx = 160+22*wave, sy=63+5*wave*wave;
-                for (int d=-1;d<=1;d+=2) {
-                    line(160+d*8,114,160+d*26,180,14,INK);
-                    float f=Math.max(0,-d*wave);
-                    float angle=2.86f*f;
-                    float x=sx+d*11, y=sy;
-                    float ex=x+d*30*(float)Math.sin(angle), ey=y+30*(float)Math.cos(angle);
-                    float endAngle=angle+f*.79f;
-                    line(x,y,ex,ey,10,CLAY);
-                    line(ex,ey,ex+d*28*(float)Math.sin(endAngle),
-                         ey+28*(float)Math.cos(endAngle),10,CLAY);
-                }
-                torso(160,114,sx,sy);
-            } else {
-                boolean run = pose == 3;
-                float swing=(float)Math.sin(seconds*(run ? 7f : 3.6f));
-                float hipY=110 - (run ? 7 : 3)*swing*swing;
-                float sx=run ? 171 : 162, sy=hipY-49;
-                for (int d=-1;d<=1;d+=2) {
-                    float lift=Math.max(0,d*swing);
-                    float x=158+d*swing*(run ? 29 : 9);
-                    float y=179-lift*(run ? 32 : 22)-(run ? 13 : 4)*swing*swing;
-                    int color=d<0 ? 0xff839c7c : INK;
-                    joint(155,hipY,x,y,35,1,13,color);
-                    line(x,y,x+12,y+2,9,color);
-                    if (d==1) torso(155,hipY,sx,sy);
-                    float ex=sx+10-d*swing*28, ey=sy+(run ? 27 : 40) - d*swing*8;
-                    joint(sx,sy,ex,ey,27,-1,10,d<0 ? 0xffcd9c73 : CLAY);
-                }
-            }
         }
     }
 }

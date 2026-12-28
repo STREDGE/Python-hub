@@ -161,7 +161,6 @@ final class Scenes {
         garden = loadNumber(GARDEN_KEY,512,0);
         // Only a completely fresh bed rotates. Existing plants keep both mask and sequence.
         round = garden==0 ? advance(ROUND_KEY,6) : loadNumber(ROUND_KEY,6,0);
-        instruction.setTextSize(15);
         LinearLayout captions = row(4);
         toolRow = row(7);
         for (int j=0; j<3; j++) {
@@ -351,6 +350,10 @@ final class Scenes {
         if (garden==511) note += " Все три растения цветут. Как здорово у тебя получается заботиться о саде!";
         else if (care(i)==7) note += " "+PLANTS[i]+" в цвету! Сколько тепла в твоей заботе.";
         answer(note);
+        if(garden==511){
+            replant.setVisibility(View.GONE);
+            a.goalReached("Все три растения цветут! Как здорово у тебя получается заботиться о саде.",1650);
+        }
     }
 
     private void stopMotion() {

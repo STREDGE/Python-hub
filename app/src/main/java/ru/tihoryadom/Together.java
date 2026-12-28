@@ -9,12 +9,15 @@ final class Together extends View {
     private static final int CREAM=0xfffff4d8, INK=0xff634431, SAGE=0xff738957;
     private static final float[] MOUTH_X={11,-4,8,-44}, MOUTH_Y={112,133,91,101};
     private final MainActivity a;
-    private final String scene;
+    private String scene;
+    void act(String pose){scene=pose;invalidate();}
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
     private Canvas c;
     private float t;
     private int kind;
+    private int guest=-1;
+    void guest(int index){guest=index;invalidate();}
 
     Together(MainActivity a,String scene){
         super(a);this.a=a;this.scene=scene;
@@ -167,15 +170,160 @@ final class Together extends View {
         for(int i=0;i<3;i++)oval(x-92+i*10,y+13+sin(t*2+i)*2,2.5f,2.5f,SAGE);
     }
 
-    private void water(float x){
-        oval(x-15,184,72,17,0xff84b4c3);
-        for(int i=0;i<3;i++){
-            float v=(t/(2*(float)Math.PI)*2+i*.33f)%1;
-            oval(x-87+i*21,107+63*v,4,6,0xff659fae);
-            arc(x-86+i*21,181,x-66+i*21,189,x-54+i*21,178,0xffc9e8e6,2);
-        }
-        hand(x-45,169+8*sin(t*2),28);
+    private void drop(float x,float y,float size){
+        c.save();c.translate(x,y);c.scale(size,size);
+        path.rewind();path.moveTo(0,-6);
+        path.cubicTo(-1,-3,-5,1,-3,4);
+        path.cubicTo(0,8,7,5,0,-6);
+        color(0xff579fbe);c.drawPath(path,p);
+        arc(-1,0,-2,3,0,3,0xffcbf0f3,1.3f);
+        c.restore();
     }
+
+    private void palm(float wristX,float wristY,float x,float y,float angle){
+        int skin=kind==1?0xffefa043:kind==3?0xffc6a066:0xff98a64e;
+        int coat=kind==1?0xffbc7335:kind==3?0xffa87948:0xff718043;
+        arc(wristX,wristY,wristX-11,wristY+11,x+7,y,INK,14);
+        arc(wristX,wristY,wristX-11,wristY+11,x+7,y,coat,10);
+        c.save();c.translate(x,y);c.rotate(angle);
+        path.rewind();path.moveTo(9,-3);
+        path.quadTo(3,-11,-4,-10);path.quadTo(-10,-9,-5,-5);
+        path.lineTo(-2,-3);path.quadTo(-11,-3,-17,-8);
+        path.cubicTo(-24,-11,-20,1,-9,5);path.quadTo(0,9,10,5);
+        path.close();color(skin);c.drawPath(path,p);line(INK,1.6f);c.drawPath(path,p);
+        arc(-17,-3,-13,1,-8,1,0xb4896536,1.6f);
+        arc(1,-4,4,-3,5,0,0x88fff1bb,1.6f);
+        c.restore();
+    }
+
+    private void water(float x){
+        // Ceramic basin with a recessed water surface and a fixed chrome tap.
+        path.rewind();path.moveTo(44,168);path.lineTo(211,168);
+        path.quadTo(203,197,174,199);path.lineTo(77,199);
+        path.quadTo(49,196,44,168);path.close();
+        color(0xffb7d1cb);c.drawPath(path,p);line(0xff587879,2);c.drawPath(path,p);
+        oval(127,168,84,12,0xff587879);
+        oval(127,167,82,10,0xfffff8dd);
+        oval(127,168,69,7,0xff86c8dd);
+        arc(58,183,78,194,115,192,0xffe6ead1,3);
+        rect(48,154,80,164,5,0xff627777);
+        rect(50,154,78,160,3,0xffc8dedb);
+        path.rewind();path.moveTo(64,154);path.lineTo(64,87);
+        path.cubicTo(64,48,121,48,121,78);
+        line(0xff42595d,19);c.drawPath(path,p);
+        line(0xff94aeb2,15);c.drawPath(path,p);
+        line(0xffe3eeee,5);c.drawPath(path,p);
+        rect(48,98,79,115,5,0xff50676e);
+        rect(50,99,77,111,4,0xffa0bdc4);
+        oval(64,105,6,6,0xff317ea4);
+        rect(110,74,132,88,4,0xff47616a);
+        rect(111,76,131,84,3,0xffbad3d6);
+        // The stream always meets the cupped hands, including at rest.
+        float y=139+3*sin(t*2), drift=3*sin(t);
+        float flow=t/6.2831853f;
+        rect(114,88,128,y,4,0xff4a9ebf);
+        rect(116,88,126,y,3,0xff80d2ed);
+        for(int i=0;i<4;i++){
+            float v=(flow*9+i*.25f)%1, top=89+v*(y-9-89);
+            rect(117+i%2*5,top,119.5f+i%2*5,top+7,1,0xffdbfbff);
+        }
+        palm(x-15,kind==1?158:146,132+drift,y,-6);
+        palm(x-43,165,121-drift,y+11,8);
+        arc(110,y-1,121,y+7,134,y-1,0xff5fb9dc,5);
+        arc(111,y-2,120,y+4,130,y-2,0xffddfaff,2);
+        for(int side=-1;side<=1;side+=2){
+            for(int i=0;i<3;i++){
+                float f=(flow*5+i/3f+(side+1)*.08f)%1;
+                float px=121+side*(8+20*f);
+                drop(px,y-2-56*f*(1-f)+27*f*f,.75f-.27f*f);
+            }
+            float w=(flow*4+.1f*side+1)%1;
+            float center=121+side*28;
+            arc(center-13*w,167,center,172,center+13*w,167,0xffe4faf4,1.8f);
+        }
+    }
+
+    private void fabric(float x){
+        // A swatch draped over the edge of a wooden table, with a moving hand.
+        rect(54,158,266,188,7,0xff936a44);
+        rect(52,151,268,169,7,0xffc49865);
+        rect(55,152,265,157,2,0xffe5bc88);
+        arc(62,176,76,181,96,177,0xff805a3b,1.6f);
+        rect(107,145,220,192,5,0xff845e49);
+        rect(108,146,219,190,5,0xffc88068);
+        for(int i=0;i<10;i++){
+            float u=112+i*11;
+            rect(u,146,u+5,190,1,0x77ffe4b2);
+            line(0xffaa594e,1.2f);c.drawLine(u+7,148,u+7,189,p);
+            rect(u+1,190,u+4,197,1.5f,0xfff3d09f);
+        }
+        for(int i=0;i<4;i++)rect(108,151+i*10,219,154+i*10,1,0x81ffe0b0);
+        arc(108,166,164,163,219,166,0xfff8d7a4,2);
+        float tip=x+31*sin(t);
+        oval(tip,162,15,4,0x50703c2c);
+        hand(tip,156,15*cos(t));
+        hand(209,152,-12);
+    }
+
+    private void standing(){
+        float press=.5f-.5f*cos(t);
+        float mid=kind==2?167:kind==0?164:160;
+        int leg=kind==1?0xffd88c42:kind==3?0xffb8996e:0xff7c914c;
+        rect(48,180,272,200,7,0xffa58154);
+        rect(48,180,272,195,7,0xffdeb885);
+        arc(62,189,81,186,111,190,0xffc5955c,2);
+        arc(214,188,234,184,257,188,0xffc5955c,2);
+        oval(mid,186,58+14*press,9,0x88fff1b3);
+        // Keep both soles fixed. Only the upper body rises slightly with the breath.
+        for(int side=-1;side<=1;side+=2){
+            float ankle=mid+side*14;
+            oval(ankle+side*4,188,17,3,0x665c462e);
+            arc(mid+side*9,144,ankle,165,ankle,181,INK,14);
+            arc(mid+side*9,144,ankle,165,ankle,181,leg,10);
+            float foot=ankle+side*5;
+            rect(foot-14,176,foot+14,189,6,INK);
+            rect(foot-12,177,foot+12,186,5,leg);
+            arc(foot-6,181,foot-4,178,foot+3,179,0x90fff1bc,2);
+            float mark=foot+side*(21+5*press);
+            arc(mark,179,mark+side*6,181,mark+side*9,186,SAGE,2.4f);
+            arc(mark+side*5,174,mark+side*12,177,mark+side*16,185,SAGE,2);
+        }
+        c.save();c.clipRect(46,4,274,157);
+        c.translate(76,2+2*press);a.art.get(kind).draw(c,168,176,t);c.restore();
+    }
+
+    private void warm(float x){
+        float shift=6*sin(4*t);
+        int coat=kind==1?0xffda893d:kind==3?0xffb98a55:0xff7c914c;
+        int skin=kind==1?0xfff6b858:kind==3?0xffe6bc81:0xffabb967;
+        for(int side=-1;side<=1;side+=2){
+            float y=162+side*shift, px=x+side*6;
+            arc(x+side*35,145,x+side*38,178,px,y+8,INK,13);
+            arc(x+side*35,145,x+side*38,178,px,y+8,coat,9);
+            oval(px,y,7.3f,17,INK);
+            oval(px,y,5.6f,15,skin);
+            oval(px+side*5,y+4,4,7,coat);
+            arc(px+side*3,y-9,px+side*4,y-6,px+side*3,y-3,CREAM,1.6f);
+            float u=x+side*21;
+            arc(u,155+shift*.2f,u+side*5,150,u,145+shift*.2f,0xffcd7941,2.3f);
+            arc(u,145+shift*.2f,u-side*4,140,u,136+shift*.2f,0xffdf995a,2.3f);
+        }
+    }
+
+    private void listen(float x){
+        float pulse=.5f-.5f*cos(t);
+        float earX=x+(kind==3?-75:-62);
+        float earY=MOUTH_Y[kind]-21;
+        hand(earX+2*pulse,earY+6,-66);
+        for(int i=0;i<3;i++){
+            float r=11+i*7+3*pulse;
+            arc(earX-r,earY-r*.62f,earX-2*r,earY,earX-r,earY+r*.62f,
+                i==0?0xff657846:0xff93a466,2.7f);
+            arc(x+78+r*.45f,earY+6-r*.4f,x+78+r,earY+6,
+                x+78+r*.45f,earY+6+r*.4f,0xffb38a58,2);
+        }
+    }
+
     private void lens(float x){
         float y=119+sin(t)*21;
         x-=64+12*cos(t);
@@ -187,7 +335,7 @@ final class Together extends View {
     }
     void frame(Canvas out,String pose,float phase,boolean small){
         if(a.companions.selected()<0)return;
-        drawScene(out,a.companions.selected(),pose,phase,small);
+        drawScene(out,guest<0?a.activityCompanion():guest,pose,phase,small);
     }
 
     void drawScene(Canvas out,int index,String pose,float phase,boolean small){
@@ -198,21 +346,16 @@ final class Together extends View {
         float x=160;
         float nod=0,bob=0;
         if(pose.equals("support")){
-            float settle=.5f-.5f*cos(t);
-            rect(40,185,280,199,7,0xffac9068);
-            rect(199,55,249,193,20,0xff8d9f7f);
-            rect(204,55,226,184,11,0xffa4b898);
-            oval(160,189,72,8,0xff687c56);
-            oval(160,189,51+16*settle,6,0xffe6d3ac);
-            bob=-12*(1-settle);
-            nod=3*settle;
-            x=152+7*settle;
+            standing();c.restore();c=null;return;
         }
         if(pose.equals("window")){window();x=210;nod=-5+3*cos(t);}
         if(pose.equals("walk")){trail();bob=-7*Math.abs(sin(t*2));nod=3*cos(t*2);}
         if(pose.equals("music")){listening(x);nod=4*sin(2*t);}
         if(pose.equals("rest")){oval(x,182,89,20,0xffc49a86);nod=3*sin(t);bob=5*sin(t);}
         if(pose.equals("look"))nod=5*sin(t);
+        if(pose.equals("water")){x=202;nod=-6+2*sin(t);bob=2*cos(t);}
+        if(pose.equals("listen")){x=168;nod=-7+3*cos(t);bob=-2*sin(t);}
+        if(pose.equals("fabric"))nod=3*cos(t);
         if(pose.equals("smell")){x=195;nod=-5+9*cos(t);bob=-3*sin(t);}
         if(pose.equals("tea")){x=177;nod=-3+3*cos(t);}
         if(pose.equals("hug"))nod=3*sin(t);
@@ -220,8 +363,11 @@ final class Together extends View {
         c.translate(-84,-176);a.art.get(index).draw(c,168,176,t);c.restore();
         switch(pose){
             case "tea" -> cup(x+MOUTH_X[kind],MOUTH_Y[kind]);
-            case "hug","fabric" -> blanket(x);
-            case "smell" -> flower(kind==3?88:120,MOUTH_Y[kind]+6+4*sin(t));
+            case "hug" -> blanket(x);
+            case "fabric" -> fabric(x);
+            case "warm" -> warm(x);
+            case "listen" -> listen(x);
+            case "smell" -> flower(x+MOUTH_X[kind]-53+10*cos(t),MOUTH_Y[kind]+6+4*sin(t));
             case "water" -> water(x);
             case "write" -> write(x);
             case "talk" -> phone(x);

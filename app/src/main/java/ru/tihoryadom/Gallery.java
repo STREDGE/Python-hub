@@ -126,8 +126,10 @@ final class Gallery {
         else {
             clue.setVisibility(View.GONE);
             skip.setVisibility(View.GONE);
-            guide(found == items.length ? "Все детали найдены! "+a.praise.found()
-                : "Мы рассмотрели картину. Можно побыть здесь ещё немного.");
+            String words=found==items.length ? "Все детали найдены! "+a.praise.found()
+                : "Спасибо, что уделяешь себе время. Мы рассмотрели картину.";
+            prompt.setText(words);
+            a.goalReached(words,950);
         }
     }
 

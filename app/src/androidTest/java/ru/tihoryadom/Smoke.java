@@ -76,6 +76,7 @@ public final class Smoke extends Instrumentation {
                 }
                 check(a.read("garden.v1").equals("511"),"Some care steps were missed");
             });
+            awaitText("Как ты сейчас?",5000);
             screen("garden restored", () -> new Scenes(a).open("garden"));
             capture("garden");
             screen("new plants",()->{
@@ -155,6 +156,7 @@ public final class Smoke extends Instrumentation {
                     }
                     check(t.groups()==9 && t.firstMove()==null, "Nine lines required");
                 });
+                if(i==9)awaitText("Как ты сейчас?",5000);
             }
             for(int practice:new int[]{12,13}){
                 screen("four-step start", () -> a.start(practice));
@@ -163,7 +165,24 @@ public final class Smoke extends Instrumentation {
                 screen("no change", () -> click("Без изменений"));
                 screen("another practice", () -> click("Попробовать другую практику"));
             }
-            screen("needs", ()->{a.start(12);click("Дальше");click("Дальше");});
+            screen("needs", ()->{
+                a.start(12);
+                ((TextView)a.box.findViewWithTag("moment-draft")).setText("Сложный разговор");
+                click("Дальше");
+                check(((TextView)a.box.findViewWithTag("guided-response")).getText().toString().startsWith("Спасибо"),"Missing care after event");
+            });
+            capture("needsstart");
+            screen("typed need",()->{
+                click("Дальше");
+                ((TextView)a.box.findViewWithTag("moment-draft")).setText("Мне не хватает ясности");
+                click("Дальше");
+                check(find(a.box,"Что хочется прояснить?")!=null,"Need phrase");
+                a.onBackPressed();
+                ((TextView)a.box.findViewWithTag("moment-draft")).setText("Вдохновения");
+                click("Дальше");
+                check(find(a.box,"Записать один маленький шаг, который мне по силам")!=null,"Custom need");
+                a.onBackPressed();
+            });
             String[] needs={"Контакта","Отдыха","Личного пространства","Ясности"};
             String[] action={"Предложить вместе выпить чаю","Прилечь на пять минут в тишине",
                 "Перейти в тихое место, где можно побыть наедине","Разделить то, что точно известно, и мои предположения"};
@@ -210,28 +229,43 @@ public final class Smoke extends Instrumentation {
                     default -> "1 мин · Посмотреть в окно и найти красивый цвет";
                 };
                 screen(id + " start", () -> click(option));
+                if(id.equals("body")){android.os.SystemClock.sleep(1050);capture("musclescreen");}
                 screen(id + " pause", () -> click("Приостановить"));
                 screen(id + " resume", () -> click("Продолжить"));
                 screen(id + " exit", () -> click("Выйти из практики"));
             }
             for(String option:new String[]{"Приседание","Прыжки на месте"}){
-                screen("movement "+option,()->{new Practice(a).open("move");click(option+" · 30 с");});
+                screen("movement "+option,()->{a.start(4);click(option+" · 30 с");});
                 android.os.SystemClock.sleep(option.startsWith("Прис")?2300:890);
                 capture(option.startsWith("Прис")?"squat":"jump");
+                screen("movement complete",()->{click("Завершить");check(find(a.box,"Помогло ли тебе движение?")!=null,"No movement check-in");});
+                if(option.startsWith("Прис"))capture("movesdone");
+                screen("response to movement",()->{
+                    click("Без изменений");
+                    JSONArray all=a.entries();
+                    check(all.getJSONObject(all.length()-1).optString("change").equals("Без изменений"),"No movement outcome");
+                });
             }
             screen("validation", () -> new Reflect(a).open("validate"));
             screen("grounding", () -> new Reflect(a).open("ground"));
+            ui(this::checkPaper);
             capture("ground");
             screen("calendar on sticker", () -> {
                 check(a.box.findViewWithTag("ground-calendar")!=null,"Missing today's date");
                 check(a.getWindow().getDecorView().findViewWithTag("inner-logo")!=null,"No inner wordmark");
                 click("Начать");
             });
+            android.os.SystemClock.sleep(1250);
+            ui(()->{
+                checkPaper();
+                TextView clock=a.box.findViewWithTag("ground-clock");
+                check(clock!=null && a.box.findViewWithTag("ground-flower")!=null && clock.getText().toString().startsWith("Практика идёт"), "Missing flower clock");
+            });
             capture("objects");
             screen("grounding steps", () -> {
                 click("Вижу предмет");
                 for (int i = 0; i < 5; i++) click("Пропустить шаг");
-                check(find(a.box, "Снова здесь") != null, "Grounding did not finish");
+                check(a.box.findViewWithTag("praise")!=null && find(a.box,"Легче")!=null, "Grounding did not finish");
             });
             screen("reminder", () -> {
                 Reminder.open(a);
@@ -323,6 +357,8 @@ public final class Smoke extends Instrumentation {
             capture("pause");
             awaitText("Выдох",4500);
             screen("after", () -> click("Завершить"));
+            capture("breathingdone");
+            ui(()->check(a.box.findViewWithTag("praise-mint")==null,"Companion appeared after breathing"));
             screen("worse", () -> { check(a.box.findViewWithTag("praise")!=null,"Missing kind words");click("8"); click("Хуже"); });
             screen("save", () -> {
                 check(a.entries().length()==length[0],"No automatic history");
@@ -378,6 +414,14 @@ public final class Smoke extends Instrumentation {
         check(ready[0],"Unmeasured painting");
     }
 
+    private void checkPaper(){
+        ViewGroup sheet=a.box.findViewWithTag("instruction-sheet");
+        TextView heading=sheet.findViewWithTag("note-title");
+        check(heading.getTop()>=a.dp(52) && sheet.getChildAt(1).getTop()-heading.getBottom()>=a.dp(15),"No separation on sheet");
+        check(sheet.getHeight()-sheet.getChildAt(sheet.getChildCount()-1).getBottom()>=a.dp(30),"No lower padding");
+        for(int i=0;i<sheet.getChildCount();i++)checkLabel((TextView)sheet.getChildAt(i));
+    }
+
     private void colorTap(ColoringPage page,int index){
         View item=page.getChildAt(index);
         float x=item.getLeft()+item.getWidth()*.5f, y=item.getTop()+item.getHeight()*.5f;
@@ -420,6 +464,21 @@ public final class Smoke extends Instrumentation {
                     else miss=i;
                 }
                 check(hits.size()==goals[r] && miss>=0,"Target count");
+                int motif=p, prior=expected;
+                ui(()->{
+                    int hero=(a.companions.selected()+motif+round)%4;
+                    if(a.companions.selected()>=0)check(a.box.findViewWithTag("colour-guest-"+hero)!=null,"Guest rotation");
+                    for(int row=0;row<5;row++){
+                        int bees=0;
+                        for(int i=row*5;i<row*5+5;i++)if(page.bee(i)){
+                            bees++;
+                            check(page.color(i)!=round && !page.getChildAt(i).isClickable(),"Blocked target");
+                            colorTap(page,i);
+                            check(!page.marked(i) && colors.total==prior && colors.tones==prior,"Counted bee");
+                        }
+                        check(bees==(motif==1?1:0),"Unexpected bee count");
+                    }
+                });
                 if(r==0)capture(themes[p]);
                 if(p==0 && r>0)capture(next[r]);
                 int wrong=miss,base=expected;
@@ -443,11 +502,16 @@ public final class Smoke extends Instrumentation {
                 });
                 expected+=goals[r];
                 if(r!=4){
+                    if(p==1 && r==0){android.os.SystemClock.sleep(550);capture("roundwin");}
+                    screen("choose next colour",()->{
+                        check(a.box.findViewWithTag("round-praise")!=null && page==colors.page,"Round praise disappeared");
+                        click("Следующий цвет");
+                    });
                     awaitText("Поле "+(r+2)+" из 5",5000);
                     check(page!=colors.page && colors.found==0,"Board not refreshed");
                 }
             }
-            if(p==0)capture("colordone");
+            if(p==0){awaitText("Как ты сейчас?",5000);capture("colordone");}
         }
         Coloring restart=new Coloring(a);
         screen("new drawing cycle",restart::open);
@@ -540,6 +604,7 @@ public final class Smoke extends Instrumentation {
                     screen("return to painting",()->check(search.view.getParent()==a.box && search.step==1,"Lost painting"));
                 }
             }
+            if(i==0)awaitText("Как ты сейчас?",5000);
         }
         // Leave immediately, alternating activities. Their queues are independent.
         for(int visit=1;visit<=5;visit++){
@@ -899,13 +964,32 @@ public final class Smoke extends Instrumentation {
                 }
             });
             writeImage("motion"+i,frame);
-            Bitmap demo=Bitmap.createBitmap(480,210,Bitmap.Config.ARGB_8888);
-            Canvas demoCanvas=new Canvas(demo);demoCanvas.drawColor(0xfff7f0dc);
-            demoCanvas.translate(-40,0);
-            Squat.draw(demoCanvas,i*.125f);
-            demoCanvas.translate(240,0);
-            Squat.jump(demoCanvas,i*.1f);
+            Bitmap demo=Bitmap.createBitmap(576,336,Bitmap.Config.ARGB_8888);
+            Canvas action=new Canvas(demo);action.drawColor(0xfff7f0dc);action.scale(.8f,.8f);
+            Bitmap muscles=Bitmap.createBitmap(480,336,Bitmap.Config.ARGB_8888);
+            Canvas body=new Canvas(muscles);body.drawColor(0xffecf3dc);body.scale(.8f,.8f);
+            for(int n=0;n<6;n++){
+                body.save();body.translate(n%3*200-60,n/3*210);
+                Muscle.draw(body,n,i<20,(i%20)*.15f);
+                body.restore();
+                if(n==5)continue;
+                action.save();
+                action.translate(n%3*240-40+(n>=3?120:0),n/3*210);
+                switch(n){
+                    case 0 -> Squat.draw(action,i*.125f);
+                    case 1 -> Squat.jump(action,i*.1f);
+                    case 2 -> Squat.walk(action,i*.12f);
+                    case 3 -> Squat.run(action,i*.12f);
+                    case 4 -> Squat.stretch(action,i*.2f);
+                }
+                action.restore();
+            }
             writeImage("movement"+i,demo);
+            writeImage("muscles"+i,muscles);
+            Bitmap flower=Bitmap.createBitmap(196,196,Bitmap.Config.ARGB_8888);
+            Canvas bloom=new Canvas(flower);bloom.drawColor(0xffe8edd9);
+            GroundClock.daisy(bloom,98,98,90,i*.15f);
+            writeImage("daisy"+i,flower);
         }
     }
 
@@ -923,12 +1007,24 @@ public final class Smoke extends Instrumentation {
             click("Тепло");click("Дальше");click("Приготовить чай");click("Дальше");
             check(find(a.box,"Взять чашку")!=null && find(a.box,"Позвонить")==null,"Old contact branch");
         });
+        screen("warm support",()->{click("Взять чашку");click("Дальше");});
+        capture("warmth");
         screen("open emotions",()->{
             a.start(9);
             check(find(a.box,"Когда хочется себя ругать")==null,"Unsolicited self-judgment");
             for(int i=0;i<5;i++)check(a.box.findViewWithTag("feeling-"+i)!=null,"Emotion missing");
         });
         capture("feelings");
+        screen("unnamed feeling",()->{
+            int n=a.entries().length();
+            click("Пока не знаю");click("Дальше");
+            check(a.box.findViewWithTag("feeling-support")!=null && find(a.box,"К вопросам")==null,"Unnamed feeling");
+            click("К описанию");
+            ((TextView)a.box.findViewWithTag("feeling-detail")).setText("Пока не понимаю");
+            click("Дальше");
+            check(find(a.box,"Сохранить для психолога")!=null && a.entries().length()==n,"No consent");
+            click("Выбрать другое чувство");
+        });
         for(String name:new String[]{"Гнев","Стыд","Грусть","Радость","Вина","Страх"}){
             screen("feeling "+name,()->{
                 if(name.equals("Вина")){click("Стыд");click("Мне ближе чувство вины");}
@@ -938,6 +1034,28 @@ public final class Smoke extends Instrumentation {
                 if(name.equals("Страх"))description.setText("Ужас, тревога и паника");
             });
             if(name.equals("Страх"))capture("fear");
+            screen("support "+name,()->{
+                int n=a.entries().length();
+                click("Дальше");
+                check(a.box.findViewWithTag("feeling-support")!=null && a.box.findViewWithTag("feeling-question-0")==null,"Support missing");
+                check(a.entries().length()==n,"Premature save");
+            });
+            if(name.equals("Грусть"))capture("fearsad");
+            if(name.equals("Страх")){
+                capture("feelinghelp");
+                screen("support contact",()->{
+                    click("Попросить побыть рядом");
+                    check(find(a.box,"Написать сообщение")!=null && find(a.box,"Позвонить")!=null,"No message or call");
+                });
+                capture("fearsos");
+                screen("support action",()->{click("К поддержке");click("Почувствовать опору");});
+                capture("feelingstep");
+                screen("back to support",()->{
+                    click("К поддержке");a.onBackPressed();
+                    check(find(a.box,"Ужас, тревога и паника")!=null,"Feeling draft lost");
+                    click("Дальше");
+                });
+            }
             screen("questions "+name,()->{
                 click("К вопросам");
                 check(find(a.box,name)!=null && a.box.findViewWithTag("feeling-question-0")!=null,"Wrong route");
@@ -1017,12 +1135,15 @@ public final class Smoke extends Instrumentation {
                     ==a.box.findViewWithTag("home-snail") && a.read("companion.corner").equals("2"),"Lost corner"));
             }
         }
+        screen("cool hands",()->{new Practice(a).open("senses");click("Прохлада");});
+        capture("cool");
         screen("open the blanket",()->{new Practice(a).open("senses");click("Тепло пледа");});
         capture("blanket");
         screen("sipping",()->click("Дальше"));
         capture("sip");
         screen("smelling",()->click("Дальше"));
         capture("scent");
+        for(String shot:new String[]{"sound","feet","touch"}){screen(shot,()->click("Дальше"));capture(shot);}
         screen("a drink for two",()->{new Practice(a).open("joy");click("2 мин · Налить любимый напиток и согреть ладони");});
         capture("teatime");
         screen("pause shared action",()->click("Приостановить"));
@@ -1082,6 +1203,7 @@ public final class Smoke extends Instrumentation {
 
     private void click(String label) {
         View target = find(a.box, label);
+        if(target==null)target=find(a.getWindow().getDecorView(),label);
         check(target != null && target.isEnabled() && target.performClick(), "Cannot click " + label);
     }
 

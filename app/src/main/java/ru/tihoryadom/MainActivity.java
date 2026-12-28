@@ -250,9 +250,17 @@ public final class MainActivity extends QuietActivity {
         box.addView(row,0,new LinearLayout.LayoutParams(-1,-2));
     }
 
+    private int companionOffset;
+    int activityCompanion(){
+        int chosen=companions.selected();
+        return chosen<0 ? -1 : (chosen+companionOffset)%4;
+    }
+
     void before(int n){
+        companionOffset=n%4;
         initial=-1;
-        practicePage(NAMES[n],this::choose,"care");
+        if(n==0)page(NAMES[n],this::choose);
+        else practicePage(NAMES[n],this::choose,"care");
         Guide.note(this,null,DETAILS[n]+". Можно остановиться в любой момент.");
         text("Насколько тебе сейчас тяжело? Если не хочется выбирать балл, можно сразу начать.");
         Button go=button("Начать без оценки",()->start(n));
@@ -260,6 +268,7 @@ public final class MainActivity extends QuietActivity {
         text("Название практики и твои оценки сохранятся в дневнике на телефоне. Их можно удалить.");
     }
     void start(int n){
+        companionOffset=n%4;
         beginLog(n);
         if(n==14)new Digits(this).open();
         else if(n==12||n==13)new Moments(this,n==12).step(0);
@@ -272,6 +281,15 @@ public final class MainActivity extends QuietActivity {
 
     }
 
+    // Let the last mark land. Navigating away (including a manual finish) cancels this outcome.
+    void goalReached(String words, long delay){
+        LinearLayout completed=box;
+        completed.postDelayed(()->{
+            if(box==completed && !isDestroyed() && !isFinishing() && completed.isAttachedToWindow())
+                showFeedback(words,"Помогло ли упражнение? Как тебе сейчас?");
+        },delay);
+    }
+
     void finishExercise(){
         String[] questions={"Стало ли тебе хоть немного легче? Можно ответить как есть.",
             "Что сейчас в теле и в мыслях? Дай себе немного времени.",
@@ -280,16 +298,50 @@ public final class MainActivity extends QuietActivity {
     }
 
     void showFeedback(String kind,String question){
+        showFeedback(kind,question,true);
+    }
+
+    void showFeedback(String kind,String question,boolean showCompanion){
         updateLog(-1,"",null,false);
         page("Как ты сейчас?",this::choose);
-        companions.praise(kind);
-        text(question);say(kind+" Как ты сейчас? "+question);
+        companions.praise(kind,showCompanion);
+        TextView ask=label(question,19);
+        ask.setPadding(0,dp(6),0,dp(3));
+        ask.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        say(kind+" Как ты сейчас? "+question);
         int[] end={-1};
-        label("По желанию · 0 — спокойно, 10 — очень тяжело",15);
+        String[] choices={"Легче","Без изменений","Хуже","Трудно сказать"};
+        android.content.res.Configuration config=getResources().getConfiguration();
+        int columns=config.screenWidthDp>=360 && config.fontScale<=1.12f?2:1;
+        LinearLayout row=null;
+        for(int i=0;i<choices.length;i++){
+            if(i%columns==0){
+                row=new LinearLayout(this);
+                row.setBaselineAligned(false);
+                add(row,-2);
+            }
+            String choice=choices[i];
+            Button answer=new Button(this);
+            answer.setAllCaps(false);
+            answer.setText(choice);
+            answer.setTextColor(0xff233e29);
+            answer.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            answer.setTextSize(17);
+            answer.setLetterSpacing(0);
+            answer.setMinHeight(dp(56));
+            answer.setPadding(dp(6),dp(10),dp(6),dp(10));
+            answer.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x39446c44),
+                shape(0xffe1f1d6,19,0xffafcba3),null));
+            answer.setStateListAnimator(null);
+            answer.setOnClickListener(v->result(choice,end[0]));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);
+            if(i%columns!=0)lp.leftMargin=dp(9);
+            row.addView(answer,lp);
+        }
+        label("Если хочешь, перед ответом выбери балл.\n0 — спокойно, 10 — очень тяжело.",15);
         scale("Насколько тебе сейчас тяжело?",-1,n->{end[0]=n;updateLog(n,"",null,false);});
         if(initial>=0)text("Перед практикой было "+initial+" из 10.");
-        for(String choice:new String[]{"Легче","Без изменений","Хуже","Трудно сказать"})
-            soft(choice,()->result(choice,end[0]));
         soft("Пропустить и вернуться",this::home);
     }
 
@@ -301,7 +353,7 @@ public final class MainActivity extends QuietActivity {
         String line=worse?"Вижу, что тебе сейчас непросто. Давай остановимся. Вспомни человека, с которым тебе спокойно и безопасно. Если можешь, позвони или напиши ему.":
             better?"Можно немного отдохнуть. Заметь, что оказалось полезным именно тебе.":
             "Изменения могут быть едва заметны. Ты можешь отдохнуть или выбрать что-то другое.";
-        card(line);say(line);
+        card(line).setBackground(shape(0xffe5f1d9,21,0xffb7d0ac));say(line);
         if(worse){
             heading("Можно сказать так");
             card("«"+REQUEST+"»");

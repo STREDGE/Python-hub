@@ -314,7 +314,8 @@ final class Triples {
             note = "Получилось! Можно спокойно поискать следующую группу.";
         }
         display(note);
-        a.say(note);
+        if(collected==GOAL)a.goalReached(PRAISE,1350);
+        else a.say(note);
         if (!ValueAnimator.areAnimatorsEnabled()) return;
         int duration = SWAP_MS + MATCH_MS + (waveCount-1)*EXTRA_MS;
         motion = ValueAnimator.ofFloat(0, duration);

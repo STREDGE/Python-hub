@@ -32,7 +32,7 @@ adb shell input keyevent 82
 adb install -t dist/Ryadom.apk
 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 status=0
-timeout 480 adb shell am instrument -w -r ru.tihoryadom.preview7.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt" || status=$?
+timeout 480 adb shell am instrument -w -r ru.tihoryadom.preview8.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt" || status=$?
 grep -v 'INSTRUMENTATION_STATUS: frame_' "$RUNNER_TEMP/result.txt" | tail -40
 if ((status != 0)) || ! grep -q 'result=TIHO_OK' "$RUNNER_TEMP/result.txt"; then
     adb logcat -d -s RyadomTest:I | tail -20
@@ -70,17 +70,22 @@ from PIL import Image, ImageChops
 parts = {}
 with open(sys.argv[1],"rb") as stream:
     for line in stream:
-        m = re.match(rb'INSTRUMENTATION_STATUS: frame_(motion|movement)([0-9]+)=(.*)',line)
+        m = re.match(rb'INSTRUMENTATION_STATUS: frame_(motion|movement|muscles|daisy)([0-9]+)=(.*)',line)
         if m:
             parts.setdefault((m[1],int(m[2])),bytearray()).extend(m[3].strip())
-for prefix,name,duration in [(b'motion','together',150),(b'movement','movement',120)]:
-    frames = [Image.open(io.BytesIO(base64.b64decode(parts[(prefix,i)],validate=True))).convert("RGB") for i in range(40)]
-    assert ImageChops.difference(frames[0], frames[10]).getbbox()
+for prefix,name,duration in [
+        (b'motion','together',150), (b'movement','movement',120),
+        (b'muscles','muscles',150), (b'daisy','daisy',150)]:
+    missing = [i for i in range(40) if (prefix,i) not in parts]
+    assert not missing, (name, "Missing frames", missing)
+    frames = [Image.open(io.BytesIO(base64.b64decode(parts.pop((prefix,i)),validate=True))).convert("RGB") for i in range(40)]
+    assert ImageChops.difference(frames[0], frames[10]).getbbox(), (name, 'No movement between frames 0 and 10')
     frames[0].save('dist/'+name+'.gif',save_all=True,append_images=frames[1:],duration=duration,loop=0,disposal=2)
     if prefix==b'motion':
         frames[20].save('dist/still.png')
+    del frames
 PY
-for name in still corner blanket sip scent teatime contact feelings fear questions ground objects squat jump companions switch home menu choices ember daisy snail dog care garden game squares yellow pink green white bows stars flowers butterflies colordone sisters sea peach park piano zoom digits praise five outcomes calendar daymean reminders checkin pause clarity wallpaper preview branch; do
+for name in still corner blanket sip scent teatime contact feelings fear questions ground objects squat jump companions switch home menu choices ember daisy snail dog care garden game squares yellow pink green white bows stars flowers butterflies colordone sisters sea peach park piano zoom digits praise five outcomes calendar daymean reminders checkin pause clarity wallpaper preview branch movesdone breathingdone fearsad fearsos feelingstep feelinghelp needsstart warmth roundwin musclescreen cool sound feet touch; do
     if [ "$name" != still ]; then
         sed -n "s/^INSTRUMENTATION_STATUS: frame_$name=//p" "$RUNNER_TEMP/result.txt" | tr -d '\r\n' | base64 -d > "dist/$name.png"
     fi
@@ -90,7 +95,9 @@ for name in still corner blanket sip scent teatime contact feelings fear questio
 import sys, base64, io
 from PIL import Image
 img = Image.open("dist/" + sys.argv[1] + ".png").convert('RGB')
-img.thumbnail((414,898) if sys.argv[1] in ('still','home','squares','stars','ground','game','blanket','contact','squat','jump','teatime','feelings','calendar','daymean','reminders','checkin') else (198,431))
+img.thumbnail((414,898) if sys.argv[1] in ('still','home','squares','stars','ground','game','blanket','contact','squat','jump','teatime','feelings','calendar','daymean','reminders','checkin',
+        'movesdone','breathingdone','feelinghelp','needsstart','warmth','roundwin','musclescreen','cool','touch',
+        'objects','bows','five') else (198,431))
 out = io.BytesIO()
 img.save(out, format="JPEG", quality=72 if img.width>200 else 46)
 print("PREVIEW_" + sys.argv[1] + "=" + base64.b64encode(out.getvalue()).decode())

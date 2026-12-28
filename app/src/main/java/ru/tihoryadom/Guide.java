@@ -10,27 +10,61 @@ import android.widget.*;
 /** Reusable instruction paper and a single band of secondary controls. */
 final class Guide {
     private Guide(){}
-    static TextView note(MainActivity a,String title,String body){
-        LinearLayout paper=new LinearLayout(a);
+    // The top strip is reserved for the angled tape. Text starts well below its lowest edge.
+    static LinearLayout paper(MainActivity a) {
+        LinearLayout paper = new LinearLayout(a);
+        paper.setTag("instruction-sheet");
         paper.setOrientation(LinearLayout.VERTICAL);
         paper.setBackground(new Paper(a));
-        paper.setPadding(a.dp(19),a.dp(28),a.dp(29),a.dp(21));
-        if(title!=null){
-            TextView heading=new TextView(a);
-            heading.setText(title);heading.setTextColor(0xff303c24);heading.setTextSize(25);
-            heading.setTypeface(Typeface.SERIF,Typeface.BOLD);
-            heading.setTag("note-title");
-            heading.setPadding(0,0,0,a.dp(7));
-            if(android.os.Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
-            paper.addView(heading,-1,-2);
-        }
-        TextView t=new TextView(a);
-        t.setText(body);t.setTextColor(0xff272921);t.setTextSize(21);
-        t.setLineSpacing(0,1.10f);
+        paper.setPadding(a.dp(22), a.dp(58), a.dp(34), a.dp(36));
+        // Let the sheet use part of the page gutters, without changing board or control sizes.
+        a.box.setClipToPadding(false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(-a.dp(7), a.dp(10), -a.dp(7), 0);
+        a.box.addView(paper, lp);
+        return paper;
+    }
+
+    private static TextView paragraph(MainActivity a, String words) {
+        TextView t = new TextView(a);
+        t.setText(words);
+        t.setTextColor(0xff242d21);
+        t.setTextSize(21);
+        t.setLineSpacing(0, 1.20f);
+        t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY);
         t.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
-        paper.addView(t,-1,-2);
-        a.add(paper,-2);
         return t;
+    }
+
+    static TextView note(MainActivity a, String title, String body) {
+        return note(a, title, body, null);
+    }
+
+    static TextView note(MainActivity a, String title, String body, String followUp) {
+        LinearLayout paper = paper(a);
+        if (title != null) {
+            TextView heading = new TextView(a);
+            heading.setText(title);
+            heading.setTextColor(0xff293a22);
+            heading.setTextSize(26);
+            heading.setTypeface(Typeface.SERIF, Typeface.BOLD);
+            heading.setLineSpacing(0, 1.06f);
+            heading.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
+            heading.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+            heading.setTag("note-title");
+            if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+            paper.addView(heading, -1, -2);
+        }
+        TextView bodyText = paragraph(a, body);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        if (title != null) lp.topMargin = a.dp(17);
+        paper.addView(bodyText, lp);
+        if (followUp != null) {
+            LinearLayout.LayoutParams extra = new LinearLayout.LayoutParams(-1, -2);
+            extra.topMargin = a.dp(12);
+            paper.addView(paragraph(a, followUp), extra);
+        }
+        return bodyText;
     }
 
     private static String compact(String s){
@@ -70,6 +104,9 @@ final class Guide {
         strip.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
         strip.setDividerPadding(a.dp(11));
         area.addView(strip,-2,-2);
+        String first=buttons[0].getText().toString();
+        boolean pinned=first.isEmpty() || first.equals("Дальше") || first.equals("Начать")
+                || first.equals("Как я сейчас?") || first.equals("Пропустить шаг");
         for(Button b:buttons){
             if(b.getParent()!=null)((ViewGroup)b.getParent()).removeView(b);
             b.setStateListAnimator(null);
@@ -82,6 +119,15 @@ final class Guide {
             b.setGravity(Gravity.CENTER);b.setTextSize(14);b.setLetterSpacing(0);
             b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
             b.setMaxLines(1);
+            if (b==buttons[0] && (first.isEmpty() || first.equals("Начать") || first.equals("Дальше")
+                    || first.equals("Как я сейчас?") || first.equals("К вопросам") || first.equals("Ещё одна сетка"))) {
+                b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),
+                    a.shape(0xff506538,16,0),null));
+                b.setTextColor(Color.WHITE);
+                b.setTextSize(first.equals("Начать") || first.equals("Дальше") ? 16 : 14);
+                b.setTypeface(Typeface.DEFAULT_BOLD);
+                b.setMinimumWidth(a.dp(83));
+            }
             // Preserve full action names for speech, including when a timer changes a label.
             b.setTransformationMethod(new TransformationMethod(){
                 public CharSequence getTransformation(CharSequence text,View v){
@@ -93,10 +139,16 @@ final class Guide {
             });
             strip.addView(b,new LinearLayout.LayoutParams(-2,-2,1));
         }
-        a.add(area,-2);
+        if(pinned){
+            // Place navigation outside the scrolling instructions, also above the soft keyboard.
+            LinearLayout shell=(LinearLayout)a.box.getParent().getParent();
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+            lp.setMargins(a.dp(13),a.dp(6),a.dp(13),a.dp(12));
+            shell.addView(area,lp);
+        }else a.add(area,-2);
     }
 
-    static final class Paper extends Drawable {
+    private static final class Paper extends Drawable {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path sheet=new Path(),tape=new Path();
         private final float d;
@@ -106,16 +158,16 @@ final class Guide {
             float w=getBounds().width()/d,h=getBounds().height()/d;
             c.save();c.scale(d,d);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0x19625135);c.drawRoundRect(4,17,w-3,h-2,10,10,p);
-            p.setColor(0x25534124);c.drawRoundRect(3,14,w-4,h-4,9,9,p);
+            p.setColor(0x19625135);c.drawRoundRect(4,29,w-3,h-2,10,10,p);
+            p.setColor(0x25534124);c.drawRoundRect(3,26,w-4,h-4,9,9,p);
             sheet.rewind();sheet.setFillType(Path.FillType.EVEN_ODD);
-            sheet.addRoundRect(1,11,w-5,h-7,8,8,Path.Direction.CW);
-            for(float y=29;y<h-16;y+=24)
+            sheet.addRoundRect(1,23,w-5,h-7,8,8,Path.Direction.CW);
+            for(float y=43;y<h-18;y+=27)
                 sheet.addRoundRect(w-19,y-4,w-10,y+4,2,2,Path.Direction.CW);
             p.setColor(0xfffffaf0);c.drawPath(sheet,p);
-            p.setColor(0x0e896541);p.setStrokeWidth(.8f);
-            for(float y=29;y<h-15;y+=24)c.drawLine(13,y,w-24,y,p);
-            c.rotate(-3,w/2,13);
+            // No fixed baselines behind scalable type. Allow room above the tape, too.
+            c.translate(0,12);
+            c.rotate(-2,w/2,13);
             float l=w*.30f,r=w*.70f;
             tape.rewind();tape.moveTo(l,3);tape.lineTo(r,3);
             for(int i=1;i<=9;i++)tape.lineTo(r-2*(i%2),3+i*2);

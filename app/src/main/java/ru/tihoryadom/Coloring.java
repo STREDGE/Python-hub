@@ -25,7 +25,9 @@ final class Coloring {
     private FrameLayout field;
     private TextView prompt, stage, remaining;
     private View sample;
-    private Button clue,finish;
+    private Button clue,finish,next;
+    private Together guest;
+    private static final String[] CHEERS={"Как здорово получилось!","Отлично! Всё на месте.","Ура, все найдены!","Вот они! Ты молодец!"};
     int scene, round, found, total, tones;
     ColoringPage page;
     private boolean switching, ended;
@@ -39,7 +41,7 @@ final class Coloring {
         catch(NumberFormatException first){scene=0;}
         a.save("palette.next",Integer.toString((scene+1)%TASKS.length));
         round=total=tones=0;
-        ended=false;
+        ended=switching=false;
         LinearLayout title=new LinearLayout(a);
         title.setGravity(Gravity.CENTER_VERTICAL);
         TextView heading=label("Найди цвет",31,QuietActivity.INK);
@@ -48,14 +50,13 @@ final class Coloring {
         title.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
         boolean company=a.companions.current()!=null;
         if(company)heading.setTextSize(26);
-        title.addView(new Motifs.Bee(a),a.dp(company?70:102),a.dp(company?34:48));
-        if(company)title.addView(new Together(a,"look"),a.dp(72),a.dp(62));
+        if(company){
+            guest=new Together(a,"look");
+            title.addView(guest,a.dp(80),a.dp(64));
+        }
         a.add(title,-2);
 
-        LinearLayout card=new LinearLayout(a);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(a.dp(16),a.dp(24),a.dp(28),a.dp(19));
-        card.setBackground(new Guide.Paper(a));
+        LinearLayout card=Guide.paper(a);
         LinearLayout status=new LinearLayout(a);
         stage=label("",15,0xff535936);
         remaining=label("",15,0xff535936);
@@ -64,7 +65,7 @@ final class Coloring {
         status.addView(remaining,new LinearLayout.LayoutParams(0,-2,1));
         card.addView(status,-1,-2);
         LinearLayout bar=new LinearLayout(a);
-        bar.setPadding(0,a.dp(7),0,a.dp(10));
+        bar.setPadding(0,a.dp(10),0,a.dp(16));
         for(int i=0;i<5;i++){
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,a.dp(5),1);
             if(i!=0)lp.leftMargin=a.dp(5);
@@ -76,14 +77,20 @@ final class Coloring {
         sample=new View(a);
         sample.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         task.addView(sample,a.dp(27),a.dp(27));
-        prompt=label("",20,0xff333d27);
+        prompt=label("",21,0xff26381f);
+        prompt.setLineSpacing(0,1.15f);
         prompt.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         prompt.setPadding(a.dp(10),0,0,0);
         prompt.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         task.addView(prompt,new LinearLayout.LayoutParams(0,-2,1));
         card.addView(task,-1,-2);
-        a.add(card,-2);
 
+        next=a.button("Следующий цвет",()->{
+            if(!switching || ended || round>=4)return;
+            round++;
+            showBoard();
+        });
+        next.setVisibility(View.GONE);
         field=new FrameLayout(a);
         a.add(field,-2);
         clue=a.soft("Подсказать",this::hint);
@@ -106,6 +113,15 @@ final class Coloring {
     private void showBoard(){
         switching=false;
         found=0;
+        next.setVisibility(View.GONE);
+        prompt.setTag(null);
+        clue.setVisibility(View.VISIBLE);
+        sample.setVisibility(View.VISIBLE);
+        if(guest!=null){
+            int index=(a.companions.selected()+scene+round)%4;
+            guest.guest(index);
+            guest.setTag("colour-guest-"+index);
+        }
         stage.setText("Поле "+(round+1)+" из 5");
         updateCount();
         for(int i=0;i<5;i++)progress[i].setBackground(a.shape(i<=round?0xff7b8959:0xffdedec6,5,0));
@@ -131,33 +147,30 @@ final class Coloring {
     }
 
     private void select(int i){
-        if(ended || switching || !page.isShown() || page.color(i)!=round || page.marked(i))return;
+        if(ended || switching || !page.isShown() || page.bee(i) || page.color(i)!=round || page.marked(i))return;
         page.mark(i);
         found++;
         total++;
         if(a.soundEnabled() && chime.play())tones++;
         updateCount();
         if(found<GOALS[round])return;
+        switching=true;
+        sample.setVisibility(View.GONE);
+        clue.setVisibility(View.GONE);
         if(round==4){
             String words="Все 15 фигур найдены! "+a.praise.found();
             prompt.setText(words);
             prompt.setTag("success");
             remaining.setText("Найдено 15 из 15");
-            sample.setVisibility(View.GONE);
-            clue.setVisibility(View.GONE);
-            finish.setText("Как я сейчас?");
-            a.later(900,()->a.say(words));
+            a.goalReached(words,1200);
             return;
         }
-
-        // Briefly retain the last tick. This callback survives a background pause;
-        // it cannot replace the menu or the board of a later session.
-        switching=true;
-        ColoringPage previous=page;
-        previous.postDelayed(()->{
-            if(ended || previous!=page || !previous.isAttachedToWindow())return;
-            round++;
-            showBoard();
-        },420);
+        // Keep the marks and the praise until the next colour is explicitly requested.
+        prompt.setText(CHEERS[round]);
+        prompt.setTag("round-praise");
+        next.setVisibility(View.VISIBLE);
+        ((android.widget.ScrollView)a.box.getParent()).smoothScrollTo(0,0);
+        int completed=round;
+        a.later(850,()->{if(!ended && switching && round==completed)a.say(CHEERS[completed]);});
     }
 }

@@ -263,19 +263,27 @@ final class Companions {
         }
     }
 
-    void praise(String words) {
-        if(selected<0){a.heading(words).setTag("praise");return;}
+    void praise(String words, boolean showCompanion) {
         LinearLayout row=new LinearLayout(a);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(a.shape(QuietActivity.PAPER,22,0xffffffff));
-        row.setPadding(a.dp(10),a.dp(11),a.dp(12),a.dp(11));
-        CompanionArt.Figure face=new CompanionArt.Figure(a,selected,motion);
-        face.setTag("praise-"+IDS[selected]);
-        row.addView(face,a.dp(84),a.dp(98));
-        TextView phrase=label(words,20);
+        GradientDrawable garden=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xffd5eacb,0xffedf5d9});
+        garden.setCornerRadius(a.dp(24));
+        garden.setStroke(a.dp(1),0xffb7d0ac);
+        row.setBackground(garden);
+        boolean portrait=showCompanion && selected>=0;
+        row.setPadding(a.dp(portrait?10:21),a.dp(portrait?13:22),a.dp(18),a.dp(portrait?13:22));
+        if(portrait){
+            CompanionArt.Figure face=new CompanionArt.Figure(a,selected,motion);
+            face.setTag("praise-"+IDS[selected]);
+            row.addView(face,a.dp(80),a.dp(94));
+        }
+        TextView phrase=label(words,21);
         phrase.setTag("praise");
-        phrase.setPadding(a.dp(12),0,0,0);
-        phrase.setGravity(Gravity.START);
+        phrase.setPadding(a.dp(portrait?10:0),0,0,0);
+        phrase.setTextColor(0xff243f28);
+        phrase.setLineSpacing(0,1.14f);
+        phrase.setGravity(portrait?Gravity.START:Gravity.CENTER);
         phrase.setTypeface(Typeface.SERIF,Typeface.ITALIC);
         row.addView(phrase,stretch());
         a.add(row,-2);
