@@ -66,15 +66,6 @@ abstract class QuietActivity extends Activity {
             }));
         } catch(Exception ignored) {initialized=true;audioLabel();}
     }
-    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
-        super.onConfigurationChanged(config);
-        if(stage.getChildCount()>1){
-            View shell=stage.getChildAt(1);
-            ViewGroup.LayoutParams lp=shell.getLayoutParams();
-            lp.width=Math.min(getResources().getDisplayMetrics().widthPixels,dp(620));
-            shell.setLayoutParams(lp);
-        }
-    }
     void say(String words) {
         if(speaker==null)return;
         if(words==null||words.isEmpty()||!voice){speaker.stop();return;}
@@ -135,7 +126,6 @@ abstract class QuietActivity extends Activity {
         return () -> {
             freeze();leave=null;
             stage.removeViewAt(1);
-            shell.getLayoutParams().width=Math.min(getResources().getDisplayMetrics().widthPixels,dp(620));
             stage.addView(shell);
             box=content;
             // A reattached ScrollView can retain exactly the same dimensions.
@@ -152,10 +142,14 @@ abstract class QuietActivity extends Activity {
         freeze();leave=null;hasChimes=false;back=goBack;
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(stage.getWindowToken(),0);
         if(stage.getChildCount()>1)stage.removeViewAt(1);
-        LinearLayout shell=new LinearLayout(this);
+        LinearLayout shell=new LinearLayout(this){
+            @Override protected void onMeasure(int ws,int hs){
+                int width=Math.min(MeasureSpec.getSize(ws),dp(620));
+                super.onMeasure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.EXACTLY),hs);
+            }
+        };
         shell.setOrientation(LinearLayout.VERTICAL);
-        int width=Math.min(getResources().getDisplayMetrics().widthPixels,dp(620));
-        stage.addView(shell,new FrameLayout.LayoutParams(width,-1,Gravity.CENTER_HORIZONTAL));
+        stage.addView(shell,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER_HORIZONTAL));
         LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);
         nav.setPadding(dp(12),dp(6),dp(12),dp(2));
         if(goBack!=null) nav.addView(chip("‹  Назад",goBack,INK),new LinearLayout.LayoutParams(0,-2,1));

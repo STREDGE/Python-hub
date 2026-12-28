@@ -707,22 +707,40 @@ public final class Smoke extends Instrumentation {
             check(a.soundEnabled()==voice && "on".equals(a.read("music.enabled")),"Independent switches");
             click("Мне сейчас нехорошо");
         });
+        awaitPlayback(true);
         screen("music during navigation",()->{
             View control=a.getWindow().getDecorView().findViewWithTag("music");
             check(control.isSelected() && a.music.playing(),"No background music across pages");
             a.music.suspend();
-            check(!a.music.playing(),"Player continued outside app");
-            a.music.resume();
-            check(a.music.playing(),"Resume did not restore music");
         });
+        awaitPlayback(false);
+        ui(a.music::resume);
+        awaitPlayback(true);
         reopen();
+        awaitPlayback(true);
         screen("music across launches",()->{
             View control=a.getWindow().getDecorView().findViewWithTag("music");
             check(control.isSelected() && a.music.playing(),"Lost music setting");
             control.performClick();
-            check(!control.isSelected() && !a.music.playing() && "off".equals(a.read("music.enabled")),"Cannot mute music");
+            check(!control.isSelected() && "off".equals(a.read("music.enabled")),"Cannot mute music");
             check(a.entries().length()==0,"Music created journal entry");
         });
+        awaitPlayback(false);
+        // Model reopening on the speaker after the headphones used last time were removed.
+        ui(()->a.save("music.enabled","headset"));
+        reopen();
+        awaitPlayback(false);
+        ui(()->check("off".equals(a.read("music.enabled")),"Music restarted on the speaker"));
+    }
+
+    private void awaitPlayback(boolean expected) throws Throwable {
+        boolean[] ready={false};
+        long until=android.os.SystemClock.uptimeMillis()+3500;
+        while(!ready[0] && android.os.SystemClock.uptimeMillis()<until){
+            ui(()->ready[0]=a.music.playing()==expected);
+            if(!ready[0])android.os.SystemClock.sleep(40);
+        }
+        check(ready[0],expected?"No music after start":"Music not paused");
     }
 
     private void companionChoice() throws Throwable {

@@ -126,7 +126,7 @@ final class PracticeMenu {
 
         @Override protected void onMeasure(int ws,int hs) {
             int w=MeasureSpec.getSize(ws);
-            int min=a.dp(89);
+            int min=Math.max(a.dp(89), Math.round(((Button)getChildAt(0)).getTextSize()*5.9f));
             for(int i=0;i<getChildCount();i++){
                 Button b=(Button)getChildAt(i);
                 for(String part:b.getText().toString().split(" "))
