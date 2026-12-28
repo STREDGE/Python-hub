@@ -86,7 +86,7 @@ final class Triples {
         selected = -1;
         suggested = null;
         fill();
-        a.text(INTRO);
+        Guide.note(a,null,INTRO).setTextSize(19);
         LinearLayout row = new LinearLayout(a);
         row.setGravity(Gravity.CENTER_VERTICAL);
         score = new TextView(a);
@@ -103,7 +103,7 @@ final class Triples {
         message = a.card("");
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         hint = a.soft("Показать ход", this::suggest);
-        a.button("Завершить упражнение", a::finishExercise);
+        Guide.rail(a,hint,a.soft("Повтор",()->a.say(INTRO)),a.button("Завершить упражнение", a::finishExercise));
         a.onLeave(this::stop);
         display("Собери девять рядов. Можно закончить в любой момент.");
         a.say(theme.name + ". " + INTRO);

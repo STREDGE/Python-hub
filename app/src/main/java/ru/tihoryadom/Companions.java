@@ -114,7 +114,7 @@ final class Companions {
         if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
         a.text(first?"Выбери того, кто тебе по душе. Позже можно передумать."
             :"Выбери, кто побудет рядом. На главной фигурку можно перетащить в другой угол.");
-        if(first)a.button("Мне сейчас нехорошо",()->choose(-1,a::choose));
+        if(first)a.button("Мне сейчас плохо",()->choose(-1,a::choose));
         for(int r=0;r<2;r++){
             LinearLayout row=new LinearLayout(a){
                 @Override protected void onMeasure(int ws,int hs){

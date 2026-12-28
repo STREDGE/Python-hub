@@ -29,8 +29,7 @@ final class Feelings {
 
     void open(){
         a.practicePage("Мои чувства",a::choose,"care");
-        a.heading("Что ты сейчас чувствуешь?");
-        a.text("Можно выбрать то, что ближе всего, а потом уточнить своими словами.");
+        Guide.note(a,"Что ты сейчас чувствуешь?","Можно выбрать то, что ближе всего, а потом уточнить своими словами.");
         for(int i=0;i<5;i++){
             int index=i;
             Button b=a.soft(NAMES[i],()->refine(index));
@@ -63,7 +62,7 @@ final class Feelings {
     private String other="";
     private void refine(int choice){
         a.practicePage(choice<0?"Пока не знаю":NAMES[choice],this::open,"write");
-        a.heading(choice<0?"Можно пока не называть чувство":"Хочешь описать точнее?");
+        Guide.note(a,null,choice<0?"Можно пока не называть чувство":"Хочешь описать точнее?");
         EditText words=field("Что замечаешь прямо сейчас?","Свои слова, если хочется",choice<0?other:detail[choice],
             value->{if(choice<0)other=value;else detail[choice]=value;});
         words.setTag("feeling-detail");
@@ -74,26 +73,28 @@ final class Feelings {
                 if(other.trim().isEmpty()){words.setError("Напиши пару слов или заверши без записи");return;}
                 save(other.trim());
             });
-        }else{
-            a.button("К вопросам",()->questions(choice));
+        }
+        Button back=a.soft("Выбрать другое чувство",this::open);
+        Button finish=a.soft("Завершить без записи",a::finishExercise);
+        if(choice<0)Guide.rail(a,back,finish);
+        else{
+            Guide.rail(a,a.button("К вопросам",()->questions(choice)),back,finish);
             a.say("Если хочется, опиши чувство своими словами. Можно сразу перейти к вопросам.");
         }
-        a.soft("Выбрать другое чувство",this::open);
-        a.soft("Завершить без записи",a::finishExercise);
     }
 
     private void questions(int choice){
         a.practicePage(NAMES[choice],()->refine(choice),"care");
         String extra=detail[choice].trim();
         if(!extra.isEmpty())a.card(extra);
-        a.text("Можно ответить мысленно или записать то, чем хочется поделиться.");
+        Guide.note(a,null,"Можно ответить мысленно или записать то, чем хочется поделиться.");
         for(int i=0;i<QUESTIONS[choice].length;i++){
             int row=i;
             field(QUESTIONS[choice][i],"По желанию",drafts[choice][i],s->drafts[choice][row]=s)
                 .setTag("feeling-question-"+i);
         }
-        a.button("Завершить без записи",a::finishExercise);
-        a.soft("Сохранить для психолога",()->{
+        Button finish=a.button("Завершить без записи",a::finishExercise);
+        Button save=a.soft("Сохранить для психолога",()->{
             StringBuilder note=new StringBuilder(NAMES[choice]);
             if(!extra.isEmpty())note.append("\n").append(extra);
             for(int i=0;i<drafts[choice].length;i++){
@@ -104,7 +105,7 @@ final class Feelings {
             save(note.toString());
         });
         a.text("Заметка останется на телефоне. Приложение никому её не отправляет.");
-        a.soft("Выбрать другое чувство",this::open);
+        Guide.rail(a,a.soft("Выбрать другое чувство",this::open),save,finish);
         a.say(QUESTIONS[choice][0]);
     }
 

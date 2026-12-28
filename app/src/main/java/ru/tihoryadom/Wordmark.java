@@ -19,7 +19,7 @@ final class Wordmark extends View {
     }
 
     @Override protected void onDraw(Canvas c) {
-        float width = Math.min(getWidth() - getPaddingLeft(), getHeight()*2.2f);
+        float width = Math.min(getWidth() - getPaddingLeft()-getPaddingRight(), getHeight()*2.2f);
         if (width > 0) drawMark(c, name, getPaddingLeft()+width/2, getHeight()/2f, width);
     }
 

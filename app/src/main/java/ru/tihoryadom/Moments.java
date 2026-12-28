@@ -217,13 +217,11 @@ final class Moments {
         String question=talk ? CONTACT_QUESTION : branch<0 ? prompts[n] : QUESTION[branch];
         String tip=n==2 && selected!=null ? selected.tip : branch<0 ? tips[n] : RESPONSE[branch];
         String spoken=branch<0 ? question+" "+tip+(talk ? " "+CONTACT_NOTE : "") : tip+" "+question+" Например, можно "+ACTIONS[branch][0].toLowerCase(java.util.Locale.ROOT)+".";
-        a.heading(question);
-        a.card(tip).setTag("guided-response");
+        Guide.note(a,question,tip).setTag("guided-response");
         if(n>0&&!answers[n-1].isEmpty())a.text("Твой ответ · "+answers[n-1]);
         if(talk){
             a.text(CONTACT_NOTE);
-            a.soft("Написать сообщение",()->contact(true));
-            a.soft("Позвонить",()->contact(false));
+            Guide.rail(a,a.soft("Написать сообщение",()->contact(true)),a.soft("Позвонить",()->contact(false)));
         }
         EditText answer=a.input("Можно записать или ответить мысленно");
         answer.setText(answers[n]);
@@ -240,15 +238,16 @@ final class Moments {
             if(needs && n==2){step(3);return;}
             if(n==3)a.say(idea);
         });
+        Button repeat=a.soft("Повторить подсказку",()->a.say(spoken));
         if(n<3){
-            a.button("Дальше",()->step(n+1));
-            a.soft("Пропустить шаг",()->{answers[n]="";step(n+1);});
+            Button next=a.button("Дальше",()->step(n+1));
+            Button skip=a.soft("Пропустить шаг",()->{answers[n]="";step(n+1);});
+            Guide.rail(a,next,skip,repeat,a.soft("Закончить сейчас",a::finishExercise));
         }else{
-            a.button("Как я сейчас?",a::finishExercise);
-            a.soft("Сохранить для встречи и завершить",this::keep);
+            Button save=a.soft("Сохранить для встречи и завершить",this::keep);
+            Guide.rail(a,a.button("Как я сейчас?",a::finishExercise),repeat,save);
+            a.label("Сохранить — добавить ответы в заметки для психолога и завершить.",14);
         }
-        a.soft("Повторить подсказку",()->a.say(spoken));
-        a.soft("Закончить сейчас",a::finishExercise);
         a.say(spoken);
     }
 

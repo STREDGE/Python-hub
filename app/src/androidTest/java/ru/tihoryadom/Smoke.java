@@ -47,7 +47,7 @@ public final class Smoke extends Instrumentation {
             screen("home", () -> {
                 check((a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0,
                         "Secure flag missing");
-                check(find(a.box, "Мне сейчас нехорошо") != null, "Missing main action");
+                check(find(a.box, "Мне сейчас плохо") != null, "Missing main action");
             });
             capture("home");
             menu();
@@ -129,6 +129,16 @@ public final class Smoke extends Instrumentation {
             capture("outcomes");
             screen("game menu", () -> a.before(11));
             screen("game", () -> click("Начать без оценки"));
+            ui(()->{
+                ViewGroup board=a.box.findViewWithTag("friends-board");
+                boolean[] seen=new boolean[4];
+                for(int i=0;i<board.getChildCount();i++){
+                    String label=board.getChildAt(i).getContentDescription().toString();
+                    boolean known=false;
+                    for(int n=0;n<4;n++)if(label.startsWith(CompanionArt.NAMES[n]+",")){seen[n]=true;known=true;}
+                    check(known,"Unknown match piece");
+                }
+            });
             capture("game");
             for (int i=0; i<10; i++) {
                 Triples t=new Triples(a);
@@ -204,10 +214,21 @@ public final class Smoke extends Instrumentation {
                 screen(id + " resume", () -> click("Продолжить"));
                 screen(id + " exit", () -> click("Выйти из практики"));
             }
+            for(String option:new String[]{"Приседание","Прыжки на месте"}){
+                screen("movement "+option,()->{new Practice(a).open("move");click(option+" · 30 с");});
+                android.os.SystemClock.sleep(option.startsWith("Прис")?2300:890);
+                capture(option.startsWith("Прис")?"squat":"jump");
+            }
             screen("validation", () -> new Reflect(a).open("validate"));
             screen("grounding", () -> new Reflect(a).open("ground"));
-            screen("grounding steps", () -> {
+            capture("ground");
+            screen("calendar on sticker", () -> {
+                check(a.box.findViewWithTag("ground-calendar")!=null,"Missing today's date");
+                check(a.getWindow().getDecorView().findViewWithTag("inner-logo")!=null,"No inner wordmark");
                 click("Начать");
+            });
+            capture("objects");
+            screen("grounding steps", () -> {
                 click("Вижу предмет");
                 for (int i = 0; i < 5; i++) click("Пропустить шаг");
                 check(find(a.box, "Снова здесь") != null, "Grounding did not finish");
@@ -240,6 +261,7 @@ public final class Smoke extends Instrumentation {
                 check(find(a.box,"До 7   →   после 2")!=null,"Day detail");
             });
             screen("statistics", () -> click("Динамика тревоги и состояния"));
+            mindfulPaths();
             fiveDigits();
             colorDiary();
             screen("words", journal::words);
@@ -306,7 +328,7 @@ public final class Smoke extends Instrumentation {
         waitForIdleSync();
     }
 
-    private void awaitPainting(ArtView view) throws Throwable {
+    private void awaitPainting(View view) throws Throwable {
         boolean[] ready = {false};
         long until = android.os.SystemClock.uptimeMillis()+6000;
         while(!ready[0] && android.os.SystemClock.uptimeMillis()<until){
@@ -351,6 +373,7 @@ public final class Smoke extends Instrumentation {
                 awaitText("Поле "+(r+1)+" из 5",5000);
                 waitForIdleSync();
                 ColoringPage page=colors.page;
+                awaitPainting(page);
                 check(page.getChildCount()==25 && names[r].equals(ColoringPage.NAMES[r]),"Wrong task");
                 java.util.List<Integer> hits=new java.util.ArrayList<>();
                 int miss=-1;
@@ -691,7 +714,7 @@ public final class Smoke extends Instrumentation {
 
     private void menu() throws Throwable {
         int[][] rows={{0,3,4},{5,6,14},{7,8,11},{1,2,10},{9,12,13}};
-        screen("open practices",()->click("Мне сейчас нехорошо"));
+        screen("open practices",()->click("Мне сейчас плохо"));
         ui(()->{
             check(find(a.getWindow().getDecorView(),"Срочная помощь")!=null,"Missing help");
             check("practice-grid".equals(a.box.getTag()),"Unexpected menu");
@@ -763,7 +786,7 @@ public final class Smoke extends Instrumentation {
             check("Включить музыку".contentEquals(control.getContentDescription()),"Music control label");
             control.performClick();
             check(a.soundEnabled()==voice && "on".equals(a.read("music.enabled")),"Independent switches");
-            click("Мне сейчас нехорошо");
+            click("Мне сейчас плохо");
         });
         awaitPlayback(true);
         screen("music during navigation",()->{
@@ -801,12 +824,105 @@ public final class Smoke extends Instrumentation {
         check(ready[0],expected?"No music after start":"Music not paused");
     }
 
+    private void dragFriend(int corner){
+        View friend=a.box.findViewWithTag("home-snail");
+        int[] pos=new int[2];friend.getLocationOnScreen(pos);
+        View scroll=(View)a.box.getParent();
+        int[] anchor=new int[2];scroll.getLocationOnScreen(anchor);
+        float startX=friend.getWidth()/2f,startY=friend.getHeight()/2f;
+        float destX=anchor[0]+scroll.getWidth()*(corner%2==0?.17f:.83f);
+        float destY=anchor[1]+scroll.getHeight()*(corner<2?.18f:.86f);
+        long now=android.os.SystemClock.uptimeMillis();
+        for(int i=0;i<3;i++){
+            int action=i==0?0:i==1?2:1;
+            android.view.MotionEvent e=android.view.MotionEvent.obtain(now,now+40*i,action,
+                i==0?pos[0]+startX:destX,i==0?pos[1]+startY:destY,0);
+            e.offsetLocation(-pos[0],-pos[1]);
+            try{check(friend.dispatchTouchEvent(e),"Drag failed");}finally{e.recycle();}
+        }
+    }
+
+    private void motionPreview() throws Throwable {
+        String[] scenes={"tea","hug","smell","music"};
+        int[] heroes={3,0,2,1};
+        int[] backgrounds={0xfff8ead8,0xffe6ebd9,0xfff1e7d2,0xfff4e0d4};
+        for(int i=0;i<40;i++){
+            float phase=(float)(2*Math.PI*i/40);
+            Bitmap frame=Bitmap.createBitmap(512,336,Bitmap.Config.ARGB_8888);
+            ui(()->{
+                Canvas c=new Canvas(frame);
+                c.scale(.8f,.8f);
+                Together demo=new Together(a,"tea");
+                for(int n=0;n<4;n++){
+                    c.save();c.translate(n%2*320,n/2*210);
+                    c.clipRect(0,0,320,210);c.drawColor(backgrounds[n]);
+                    demo.drawScene(c,heroes[n],scenes[n],phase,false);
+                    c.restore();
+                }
+            });
+            writeImage("motion"+i,frame);
+            Bitmap demo=Bitmap.createBitmap(480,210,Bitmap.Config.ARGB_8888);
+            Canvas demoCanvas=new Canvas(demo);demoCanvas.drawColor(0xfff7f0dc);
+            demoCanvas.translate(-40,0);
+            Squat.draw(demoCanvas,i*.125f);
+            demoCanvas.translate(240,0);
+            Squat.jump(demoCanvas,i*.1f);
+            writeImage("movement"+i,demo);
+        }
+    }
+
+    private void mindfulPaths() throws Throwable {
+        screen("selected contact",()->{
+            a.start(13);
+            click("Контакт с кем-то");click("Дальше");
+            click("Поговорить с близким");click("Дальше");
+            check(find(a.box,"Написать сообщение")!=null && find(a.box,"Позвонить")!=null,"Missing contact actions");
+            check(find(a.box,"Взять чашку")==null && find(a.box,"Найти песню")==null,"Unrelated advice");
+        });
+        capture("contact");
+        screen("change to tea",()->{
+            a.onBackPressed();a.onBackPressed();
+            click("Тепло");click("Дальше");click("Приготовить чай");click("Дальше");
+            check(find(a.box,"Взять чашку")!=null && find(a.box,"Позвонить")==null,"Old contact branch");
+        });
+        screen("open emotions",()->{
+            a.start(9);
+            check(find(a.box,"Когда хочется себя ругать")==null,"Unsolicited self-judgment");
+            for(int i=0;i<5;i++)check(a.box.findViewWithTag("feeling-"+i)!=null,"Emotion missing");
+        });
+        capture("feelings");
+        for(String name:new String[]{"Гнев","Стыд","Грусть","Радость","Вина","Страх"}){
+            screen("feeling "+name,()->{
+                if(name.equals("Вина")){click("Стыд");click("Мне ближе чувство вины");}
+                else click(name);
+                TextView description=a.box.findViewWithTag("feeling-detail");
+                check(description!=null && description.length()==0,"Unrelated feeling");
+                if(name.equals("Страх"))description.setText("Ужас, тревога и паника");
+            });
+            if(name.equals("Страх"))capture("fear");
+            screen("questions "+name,()->{
+                click("К вопросам");
+                check(find(a.box,name)!=null && a.box.findViewWithTag("feeling-question-0")!=null,"Wrong route");
+                if(!name.equals("Страх"))click("Выбрать другое чувство");
+            });
+        }
+        capture("questions");
+        screen("private description",()->{
+            int n=a.entries().length();
+            click("Сохранить для психолога");
+            JSONArray notes=a.entries();
+            String body=notes.getJSONObject(n).getString("note");
+            check(notes.length()==n+1 && body.contains("Страх") && body.contains("Ужас, тревога и паника") &&
+                !body.contains("Вина"),"Saved wrong emotion");
+        });
+    }
+
     private void companionChoice() throws Throwable {
         String key="companion.v1";
         String[] ids={"mint","ember","daisy","snail"};
         screen("first choice",()->{
             check((a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE)!=0,"Chooser not secure");
-            check(find(a.box,"Пропустить")!=null && find(a.box,"Мне сейчас нехорошо")!=null,"Missing bypass");
+            check(find(a.box,"Пропустить")!=null && find(a.box,"Мне сейчас плохо")!=null,"Missing bypass");
             check(find(a.getWindow().getDecorView(),"Срочная помощь")!=null,"Help unreachable");
             for(String id:ids)check(a.box.findViewWithTag("pick-"+id)!=null,"Missing "+id);
         });
@@ -841,6 +957,41 @@ public final class Smoke extends Instrumentation {
             check(a.entries().length()==0,"Picking a companion created a journal entry");
         });
         capture("snail");
+        for(int corner:new int[]{0,3,2,1}){
+            int dock=corner;
+            screen("drag to corner "+dock,()->dragFriend(dock));
+            awaitPainting(a.box.findViewWithTag("home-snail"));
+            ui(()->{
+                View friend=a.box.findViewWithTag("home-snail");
+                check(a.read("companion.corner").equals(""+dock),"Corner not saved");
+                ViewGroup parent=(ViewGroup)friend.getParent();
+                check(parent.indexOfChild(friend)==dock%2,"Dock side");
+                check((find(parent,"Моё пространство   ›")!=null)==(dock>1),"Dock row");
+                android.graphics.Rect r=new android.graphics.Rect(),button=new android.graphics.Rect();
+                check(friend.getGlobalVisibleRect(r),"Missing companion");
+                if(find(a.box,"Мне сейчас плохо").getGlobalVisibleRect(button))
+                    check(!android.graphics.Rect.intersects(button,r),"Companion over help");
+            });
+            if(dock==2){
+                capture("corner");
+                reopen();
+                ui(()->check(((ViewGroup)a.box.findViewWithTag("home-snail").getParent()).getChildAt(0)
+                    ==a.box.findViewWithTag("home-snail") && a.read("companion.corner").equals("2"),"Lost corner"));
+            }
+        }
+        screen("open the blanket",()->{new Practice(a).open("senses");click("Тепло пледа");});
+        capture("blanket");
+        screen("sipping",()->click("Дальше"));
+        capture("sip");
+        screen("smelling",()->click("Дальше"));
+        capture("scent");
+        screen("a drink for two",()->{new Practice(a).open("joy");click("2 мин · Налить любимый напиток и согреть ладони");});
+        capture("teatime");
+        screen("pause shared action",()->click("Приостановить"));
+        awaitText("Пауза",2000);
+        screen("finish shared action",()->{click("Продолжить");click("Готово");});
+        screen("home again",a::home);
+        motionPreview();
         screen("turn off",()->{
             click("Кто рядом");
             click("Без персонажа");

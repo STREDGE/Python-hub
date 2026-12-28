@@ -152,7 +152,16 @@ abstract class QuietActivity extends Activity {
         stage.addView(shell,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER_HORIZONTAL));
         LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);
         nav.setPadding(dp(12),dp(6),dp(12),dp(2));
-        if(goBack!=null) nav.addView(chip("‹  Назад",goBack,INK),new LinearLayout.LayoutParams(0,-2,1));
+        if(goBack!=null){
+            Wordmark mark=new Wordmark(this);
+            mark.setTag("inner-logo");mark.setAlpha(.82f);
+            mark.setPadding(0,0,dp(4),0);
+            nav.addView(mark,new LinearLayout.LayoutParams(0,dp(41),1.02f));
+            Button backButton=chip("‹",goBack,INK);
+            backButton.setTextSize(27);backButton.setContentDescription("Назад");
+            backButton.setPadding(0,0,0,dp(3));
+            nav.addView(backButton,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        }
         else {
             Wordmark mark=new Wordmark(this);
             mark.setPadding(dp(4),0,0,0);

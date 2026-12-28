@@ -54,8 +54,8 @@ final class Coloring {
 
         LinearLayout card=new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(a.dp(14),a.dp(11),a.dp(14),a.dp(13));
-        card.setBackground(a.shape(0xfaf8f1df,20,0x55ffffff));
+        card.setPadding(a.dp(16),a.dp(24),a.dp(28),a.dp(19));
+        card.setBackground(new Guide.Paper(a));
         LinearLayout status=new LinearLayout(a);
         stage=label("",15,0xff535936);
         remaining=label("",15,0xff535936);
@@ -76,7 +76,7 @@ final class Coloring {
         sample=new View(a);
         sample.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         task.addView(sample,a.dp(27),a.dp(27));
-        prompt=label("",18,0xff333d27);
+        prompt=label("",20,0xff333d27);
         prompt.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         prompt.setPadding(a.dp(10),0,0,0);
         prompt.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -92,6 +92,7 @@ final class Coloring {
             ended=true;
             a.finishExercise();
         });
+        Guide.rail(a,clue,a.soft("Повтор",()->a.say(prompt.getText().toString())),finish);
         a.onLeave(chime::close);
         showBoard();
     }

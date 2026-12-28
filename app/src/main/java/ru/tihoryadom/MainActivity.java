@@ -118,7 +118,7 @@ public final class MainActivity extends QuietActivity {
         }
         page("",null);
         companions.welcome();
-        Button main=button("Мне сейчас нехорошо",this::choose);
+        Button main=button("Мне сейчас плохо",this::choose);
         main.setTextSize(19);main.setMinHeight(dp(62));
         soft("Дневник состояния",()->new Journal(this).open());
         soft("Что мне помогало",()->new Journal(this).allOutcomes());
@@ -247,7 +247,7 @@ public final class MainActivity extends QuietActivity {
     void before(int n){
         initial=-1;
         practicePage(NAMES[n],this::choose,"care");
-        text(DETAILS[n]+". Можно остановиться в любой момент.");
+        Guide.note(this,null,DETAILS[n]+". Можно остановиться в любой момент.");
         text("Насколько тебе сейчас тяжело? Если не хочется выбирать балл, можно сразу начать.");
         Button go=button("Начать без оценки",()->start(n));
         scale("0 — спокойно, 10 — очень тяжело",-1,value->{initial=value;go.setText("Начать");});

@@ -197,6 +197,17 @@ final class Together extends View {
         if(!small)oval(160,195,120,8,0x256d573d);
         float x=160;
         float nod=0,bob=0;
+        if(pose.equals("support")){
+            float settle=.5f-.5f*cos(t);
+            rect(40,185,280,199,7,0xffac9068);
+            rect(199,55,249,193,20,0xff8d9f7f);
+            rect(204,55,226,184,11,0xffa4b898);
+            oval(160,189,72,8,0xff687c56);
+            oval(160,189,51+16*settle,6,0xffe6d3ac);
+            bob=-12*(1-settle);
+            nod=3*settle;
+            x=152+7*settle;
+        }
         if(pose.equals("window")){window();x=210;nod=-5+3*cos(t);}
         if(pose.equals("walk")){trail();bob=-7*Math.abs(sin(t*2));nod=3*cos(t*2);}
         if(pose.equals("music")){listening(x);nod=4*sin(2*t);}

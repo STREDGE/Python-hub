@@ -40,7 +40,7 @@ jobs:
   preview:
     needs: verify
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[verify only]')
     permissions:
       contents: write
     steps:
@@ -54,7 +54,7 @@ jobs:
         run: |
           cd dist
           sha256sum -c SHA256SUMS
-          gh release create "preview-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" *.apk *.png *.wav SHA256SUMS \
+          gh release create "preview-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" *.apk *.png *.wav *.gif SHA256SUMS \
             -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Рядом · Android · $GITHUB_RUN_NUMBER" \
-            --notes "«Рядом» для Android 8+. Внутри компактное меню практик, пастельные рисунки и музыка по желанию. Можно послушать music.wav и chime.wav отдельно. Устанавливается отдельно от предыдущих версий, прежние записи остаются в них. На снимках только демонстрационные данные. Дневник хранится на устройстве. Подпись тестовая и меняется при пересборке. Удаление приложения удаляет записи. Для проверки используйте вымышленные данные. Коммит $GITHUB_SHA"
+            --notes "«Рядом» для Android 8+. Пять серий поиска цвета, живые персонажи, палитра чувств и крупные инструкции на стикерах. В файле together.gif можно увидеть движения персонажей. Устанавливается отдельно от предыдущих версий, прежние записи остаются в них. На снимках только демонстрационные данные. Дневник хранится на устройстве. Подпись тестовая и меняется при пересборке. Удаление приложения удаляет записи. Для проверки используйте вымышленные данные. Коммит $GITHUB_SHA"

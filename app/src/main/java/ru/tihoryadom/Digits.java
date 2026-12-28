@@ -129,12 +129,12 @@ final class Digits {
         grid = new Grid();
         grid.setTag("digit-grid");
         a.add(grid, -2);
-        status = a.text("Коснись цифры " + target + ". Можно не торопиться.");
+        status = Guide.note(a,null,"Коснись цифры " + target + ". Можно не торопиться.");
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         hint = a.soft("Показать область", this::suggest);
         more = a.soft("Ещё одна сетка", this::next);
         more.setVisibility(View.GONE);
-        a.button("Завершить упражнение", a::finishExercise);
+        Guide.rail(a,hint,more,a.soft("Повтор",()->a.say(status.getText().toString())),a.button("Завершить упражнение", a::finishExercise));
         a.say("Задание " + (completed+1) + " из пяти. Найди цифру " + target + " и коснись её. Можно не торопиться.");
     }
 

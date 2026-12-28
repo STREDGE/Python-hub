@@ -31,7 +31,7 @@ adb shell wm dismiss-keyguard
 adb shell input keyevent 82
 adb install -t dist/Ryadom.apk
 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-timeout 270 adb shell am instrument -w -r ru.tihoryadom.preview7.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt"
+timeout 350 adb shell am instrument -w -r ru.tihoryadom.preview7.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt"
 grep -v 'INSTRUMENTATION_STATUS: frame_' "$RUNNER_TEMP/result.txt" | tail -40
 if ! grep -q 'result=TIHO_OK' "$RUNNER_TEMP/result.txt"; then
     adb logcat -d -b crash | tail -100
@@ -61,15 +61,34 @@ with wave.open('dist/chime.wav','wb') as out:
     out.writeframes(pcm)
 PY
 python3 -m pip install -q pillow==11.3.0
-for name in companions switch home menu choices ember daisy snail dog care garden game squares yellow pink green white bows stars flowers butterflies colordone sisters sea peach park piano zoom digits praise five outcomes calendar pause clarity wallpaper preview branch; do
-    sed -n "s/^INSTRUMENTATION_STATUS: frame_$name=//p" "$RUNNER_TEMP/result.txt" | tr -d '\r\n' | base64 -d > "dist/$name.png"
+# Rendered by the app's own motion code on a clean emulator.
+python3 - "$RUNNER_TEMP/result.txt" <<'PY'
+import base64, io, re, sys
+from PIL import Image, ImageChops
+parts = {}
+with open(sys.argv[1],"rb") as stream:
+    for line in stream:
+        m = re.match(rb'INSTRUMENTATION_STATUS: frame_(motion|movement)([0-9]+)=(.*)',line)
+        if m:
+            parts.setdefault((m[1],int(m[2])),bytearray()).extend(m[3].strip())
+for prefix,name,duration in [(b'motion','together',150),(b'movement','movement',120)]:
+    frames = [Image.open(io.BytesIO(base64.b64decode(parts[(prefix,i)],validate=True))).convert("RGB") for i in range(40)]
+    assert ImageChops.difference(frames[0], frames[10]).getbbox()
+    frames[0].save('dist/'+name+'.gif',save_all=True,append_images=frames[1:],duration=duration,loop=0,disposal=2)
+    if prefix==b'motion':
+        frames[20].save('dist/still.png')
+PY
+for name in still corner blanket sip scent teatime contact feelings fear questions ground objects squat jump companions switch home menu choices ember daisy snail dog care garden game squares yellow pink green white bows stars flowers butterflies colordone sisters sea peach park piano zoom digits praise five outcomes calendar pause clarity wallpaper preview branch; do
+    if [ "$name" != still ]; then
+        sed -n "s/^INSTRUMENTATION_STATUS: frame_$name=//p" "$RUNNER_TEMP/result.txt" | tr -d '\r\n' | base64 -d > "dist/$name.png"
+    fi
     test -s "dist/$name.png"
     # Only the clean test installation with synthetic example data.
     python3 - "$name" <<'PY'
 import sys, base64, io
 from PIL import Image
 img = Image.open("dist/" + sys.argv[1] + ".png").convert('RGB')
-img.thumbnail((414,898) if sys.argv[1] in ('menu','choices','home','squares','bows','stars','flowers','butterflies') else (198,431))
+img.thumbnail((414,898) if sys.argv[1] in ('still','home','squares','stars','ground','game','blanket','contact','squat','jump','teatime','feelings') else (198,431))
 out = io.BytesIO()
 img.save(out, format="JPEG", quality=72 if img.width>200 else 46)
 print("PREVIEW_" + sys.argv[1] + "=" + base64.b64encode(out.getvalue()).decode())

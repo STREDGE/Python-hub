@@ -21,11 +21,11 @@ import java.util.Locale;
 final class Practice {
     private final MainActivity a;
     private static final String[] MOVES = {
-        "Приседание", "Отжимание", "Шаг на месте", "Лёгкий бег", "Потягивание"
+        "Приседание", "Прыжки на месте", "Шаг на месте", "Лёгкий бег", "Потягивание"
     };
     private static final String[] MOVE_GUIDES = {
-        "Поставь стопы удобно. Слегка отведи таз назад, будто садишься на стул. Медленно выпрямись.",
-        "Выбери опору на стену или пол. Сохраняя тело прямым, мягко согни руки и оттолкнись.",
+        "Оставь всю стопу на полу. Отведи таз немного назад и согни колени в сторону носков. Плавно выпрямись. При боли остановись.",
+        "Скрести руки и положи ладони на противоположные плечи. Слегка подпрыгни и мягко приземлись, сгибая колени. Можно просто подняться на носки.",
         "Переноси вес с одной стопы на другую. Можно шагать сидя. Дыши свободно.",
         "Если тебе удобно, легко побегай на месте. Мягко ставь стопы. Можно перейти на шаг.",
         "Плавно тянись одной рукой вверх и чуть в сторону. Вернись в центр и смени руку."
@@ -62,15 +62,14 @@ final class Practice {
         switch (id) {
             case "breath":
                 a.practicePage("Дыхание", a::choose, "rest");
-                a.heading("В своём ритме");
-                a.text("Вдох на четыре счёта, задержка на два и выдох на четыре. Следи за цветком и слушай счёт.");
+                Guide.note(a,"В своём ритме","Вдох на четыре счёта, задержка на два и выдох на четыре. Следи за цветком и слушай счёт.");
                 a.card("Дыши без усилия. Если задержка некомфортна, сразу выдыхай. При головокружении остановись и дыши как обычно.");
                 a.button("Начать 4–2–4 · 1 мин", () -> breathe(true));
                 a.soft("Без задержки · 48 с", () -> breathe(false));
                 break;
             case "move":
                 a.practicePage("Движение", a::choose, "walk");
-                a.text("Выбери одно движение или короткую серию. Убедись, что рядом достаточно места. Двигайся в своём темпе. При боли, одышке или головокружении остановись.");
+                Guide.note(a,null,"Выбери одно движение или короткую серию. Убедись, что рядом достаточно места. Двигайся в своём темпе. При боли, одышке или головокружении остановись.");
                 a.button("Все пять движений · 2 мин 30 с", () -> move(-1));
                 for (int i = 0; i < MOVES.length; i++) {
                     int choice = i;
@@ -79,8 +78,7 @@ final class Practice {
                 break;
             case "body":
                 a.practicePage("Расслабление тела", a::choose, "rest");
-                a.heading("Практика по Джекобсону");
-                a.text("Сядь или ляг с опорой. На несколько секунд чуть напряги подсвеченную зону, затем отпусти. Заметь разницу. Дыши свободно.");
+                Guide.note(a,"Практика по Джекобсону","Сядь или ляг с опорой. На несколько секунд чуть напряги подсвеченную зону, затем отпусти. Заметь разницу. Дыши свободно.");
                 a.card("Болезненные места пропускай. Можно просто направлять внимание по телу без напряжения.");
                 a.button("Коротко · 1 мин", () -> body(1));
                 a.soft("Спокойно · 3 мин", () -> body(3));
@@ -88,7 +86,7 @@ final class Practice {
                 break;
             case "senses":
                 a.practicePage("Здесь и сейчас", a::choose, "hug");
-                a.text("Обрати внимание на одно ощущение за раз. Можно выбрать любой шаг, пропустить остальные или закончить в любой момент.");
+                Guide.note(a,null,"Обрати внимание на одно ощущение за раз. Можно выбрать любой шаг, пропустить остальные или закончить в любой момент.");
                 for (int i = 0; i < SENSES.length; i++) {
                     int start = i;
                     a.soft(SENSES[i], () -> senses(start));
@@ -152,7 +150,7 @@ final class Practice {
 
     private void joys() {
         a.practicePage("Маленькие шаги", a::choose, "tea");
-        a.text("Что сейчас по силам? Достаточно одного маленького действия. Можно закончить раньше.");
+        Guide.note(a,null,"Что сейчас по силам? Достаточно одного маленького действия. Можно закончить раньше.");
         String[] ideas = {
             "Посмотреть в окно и найти красивый цвет",
             "Налить любимый напиток и согреть ладони",
@@ -262,13 +260,13 @@ final class Practice {
             boolean shared = a.companions.current()!=null;
             image.setTag("guided-scene");
             a.add(image, id.equals("joy") || manual ? shared ? 206 : 126 : 200);
-            heading = a.heading("");
-            heading.setGravity(Gravity.CENTER);
-            caption = a.text("");
-            caption.setGravity(Gravity.CENTER);
+            caption = Guide.note(a,"","");
+            heading = a.box.findViewWithTag("note-title");
             pause = a.button("Приостановить", this::toggle);
             next = a.soft("", this::advance);
-            a.soft("Выйти из практики", a::choose);
+            Button repeat=a.soft("Повторить подсказку",()->a.say(paused?"Пауза":current().guide));
+            Button exit=a.soft("Выйти из практики", a::choose);
+            Guide.rail(a,next,pause,repeat,exit);
             a.onLeave(this::freeze);
             beginStep();
         }
@@ -434,6 +432,13 @@ final class Practice {
             boolean sharedScene=shared && (session.manual || session.id.equals("joy"));
             boolean motion=ValueAnimator.areAnimatorsEnabled() && a.companions.moving();
             float phase=motion?t*(float)(Math.PI/3):0;
+            if(session.id.equals("move") && step.pose<2){
+                float moment=animate || session.paused?t:1.35f;
+                if(step.pose==0)Squat.draw(c,moment);else Squat.jump(c,moment);
+                c.restore();canvas=null;
+                if(animate)postInvalidateDelayed(33);
+                return;
+            }
             if(sharedScene){
                 String activity=session.manual?senses[step.pose]:joys[step.pose];
                 friend.frame(c,activity,phase,false);
@@ -550,24 +555,7 @@ final class Practice {
             dot(160,105,93,PALE);
             oval(160,186,95,5,0x36668255);
             float wave = (float) Math.sin(seconds*1.6f);
-            float depth = .5f - .5f * (float) Math.cos(seconds*1.6f);
-            if (pose == 0) {
-                float x=157-24*depth, y=107+32*depth;
-                float sx=x+10+24*depth, sy=y-50+11*depth;
-                joint(x,y,163,179,37,1,14,INK);
-                line(163,180,179,180,10,INK);
-                torso(x,y,sx,sy);
-                line(sx,sy,sx+56,sy+6,10,CLAY);
-            } else if (pose == 1) {
-                float sy=124+32*depth;
-                float sx=201+12*depth;
-                float hipX=65+(sx-65)*.59f, hipY=175+(sy-175)*.59f;
-                line(65,175,71,183,9,INK);
-                line(65,175,hipX,hipY,14,INK);
-                torso(hipX,hipY,sx,sy);
-                joint(sx,sy,207,181,29,-1,11,CLAY);
-                line(205,181,218,181,8,CLAY);
-            } else if (pose == 4) {
+            if (pose == 4) {
                 float sx = 160+22*wave, sy=63+5*wave*wave;
                 for (int d=-1;d<=1;d+=2) {
                     line(160+d*8,114,160+d*26,180,14,INK);

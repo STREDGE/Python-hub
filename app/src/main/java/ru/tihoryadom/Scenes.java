@@ -113,7 +113,7 @@ final class Scenes {
         puppyTurns = 0;
         phase = 1;
         if (kind==2) look = advance(DOG_KEY,GREETINGS.length);
-        instruction = a.text(kind==2 ? GREETINGS[look] : GARDEN_INTRO);
+        instruction = Guide.note(a,null,kind==2 ? GREETINGS[look] : GARDEN_INTRO);
         picture = new Picture();
         a.add(picture, kind == 2 ? 310 : -2);
         if (kind == 2) {
@@ -127,7 +127,8 @@ final class Scenes {
             openGarden();
         }
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        a.button("Завершить упражнение", a::finishExercise);
+        Guide.rail(a,a.soft("Повтор",()->a.say(instruction.getText().toString())),
+            a.soft("Пауза",()->a.say("")),a.button("Завершить упражнение",a::finishExercise));
         a.onLeave(this::stopMotion);
         a.say(kind==2 ? GREETINGS[look] : instruction.getText()+(garden==511 ? ". " : " ")+message.getText());
     }

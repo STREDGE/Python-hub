@@ -51,7 +51,7 @@ final class Gallery {
         }
         step = found = 0;
         hinted = false;
-        prompt = a.label("",18);
+        prompt = Guide.note(a,null,"");
         prompt.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         a.save(rotation,Integer.toString((painting+1)%length));
         view = new ArtView(a, art, this::tap);
@@ -72,7 +72,7 @@ final class Gallery {
         control(row,"Целиком","Показать всю картину",2,()->view.zoom(1));
         clue = control(row,"Подсказка","Подсказка",2.4f,this::hint);
         skip = a.soft("Пропустить деталь",()->next(false));
-        a.button("Завершить упражнение",a::finishExercise);
+        Guide.rail(a,skip,a.soft("Повтор",()->a.say(prompt.getText().toString())),a.button("Завершить упражнение",a::finishExercise));
         a.label("Коснись дважды или разведи два пальца, чтобы приблизить картину. Её можно двигать.",15);
         ask();
     }
