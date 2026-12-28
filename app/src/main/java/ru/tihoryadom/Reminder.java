@@ -158,7 +158,7 @@ public final class Reminder extends BroadcastReceiver {
                 PendingIntent open = PendingIntent.getActivity(context, REQUEST_CODE, launch, FLAGS);
                 Notification notification = new Notification.Builder(context, CHANNEL)
                     .setSmallIcon(R.drawable.herb)
-                    .setContentTitle("Тихо рядом")
+                    .setContentTitle(context.getString(R.string.app_name))
                     .setContentText(phrase)
                     .setStyle(new Notification.BigTextStyle().bigText(phrase))
                     .setContentIntent(open)

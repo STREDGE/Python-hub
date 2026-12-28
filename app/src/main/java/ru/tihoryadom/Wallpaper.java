@@ -157,7 +157,7 @@ final class Wallpaper {
         }
         displayed = image;
         preview.setImageBitmap(image);
-        preview.setContentDescription(THEMES[index] + ". " + phrase);
+        preview.setContentDescription(THEMES[index] + ". " + phrase + " Подпись «" + a.getString(R.string.app_name) + "»");
         preview.setTag("wallpaper");
         message.setVisibility(View.GONE);
         save.setAlpha(1f);

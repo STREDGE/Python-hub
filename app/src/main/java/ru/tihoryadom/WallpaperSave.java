@@ -22,7 +22,7 @@ final class WallpaperSave {
     private final Bitmap image;
     private final Button button;
     private final CharSequence originalLabel;
-    private final String name = "Tiho-" + UUID.randomUUID() + ".png";
+    private final String name = "Ryadom-" + UUID.randomUUID() + ".png";
     private boolean choosing;
 
     private WallpaperSave(Bitmap image, Button button) {
@@ -94,7 +94,7 @@ final class WallpaperSave {
                     encode(resolver, document);
                 }
                 a.runOnUiThread(() -> complete(a, document == null ? "Сохранено в галерею" : "Файл сохранён",
-                        document == null ? "Обои в альбоме «Тихо рядом»." : "Обои в выбранной папке."));
+                        document == null ? "Обои в альбоме «Рядом»." : "Обои в выбранной папке."));
             } catch (IOException | RuntimeException error) {
                 a.runOnUiThread(() -> complete(a, null,
                         "Не удалось сохранить обои. Проверь свободное место и попробуй снова."));
@@ -107,7 +107,7 @@ final class WallpaperSave {
         ContentValues values = new ContentValues();
         values.put(MediaStore.Images.Media.DISPLAY_NAME, name);
         values.put(MediaStore.Images.Media.MIME_TYPE, PNG);
-        values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Тихо рядом/");
+        values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Рядом/");
         values.put(MediaStore.Images.Media.IS_PENDING, 1);
         Uri uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
         if (uri == null) throw new IOException("Gallery insert failed");

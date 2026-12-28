@@ -154,9 +154,9 @@ abstract class QuietActivity extends Activity {
         nav.setPadding(dp(12),dp(6),dp(12),dp(2));
         if(goBack!=null) nav.addView(chip("‹  Назад",goBack,INK),new LinearLayout.LayoutParams(0,-2,1));
         else {
-            TextView mark=new TextView(this);mark.setText("  ТИХО РЯДОМ");mark.setTextSize(12);mark.setLetterSpacing(.10f);
-            mark.setTextColor(MOSS);mark.setTypeface(Typeface.DEFAULT_BOLD);
-            nav.addView(mark,new LinearLayout.LayoutParams(0,-2,1.3f));
+            Wordmark mark=new Wordmark(this);
+            mark.setPadding(dp(4),0,0,0);
+            nav.addView(mark,new LinearLayout.LayoutParams(0,dp(48),1.24f));
         }
         audio=chip("",this::toggleAudio,INK);audioLabel();
 

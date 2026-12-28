@@ -26,9 +26,9 @@ jobs:
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
           "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/Tiho-Ryadom.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Tiho-Ryadom.apk
-          (cd dist && sha256sum Tiho-Ryadom.apk > SHA256SUMS)
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Ryadom.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/Ryadom.apk
+          (cd dist && sha256sum Ryadom.apk > SHA256SUMS)
       - name: Test on a clean Android emulator
         run: bash tools/android-check.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -55,5 +55,5 @@ jobs:
           sha256sum -c SHA256SUMS
           gh release create "preview-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" *.apk *.png *.wav SHA256SUMS \
             -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Тихо рядом · Android · $GITHUB_RUN_NUMBER" \
-            --notes "Тихо рядом 5 для Android 8+. Выбирай персонажа при запуске или во вкладке «Кто рядом». Устанавливается отдельно от предыдущих версий, прежние записи остаются в них. На снимках только демонстрационные данные. Дневник хранится на устройстве. Подпись тестовая и меняется при пересборке. Удаление приложения удаляет записи. Для проверки используйте вымышленные данные. Исходный код: $GITHUB_SHA"
+            --title "Рядом · Android · $GITHUB_RUN_NUMBER" \
+            --notes "«Рядом» для Android 8+. На обоях с фразами появилась веточка с названием приложения. Устанавливается отдельно от предыдущих версий, прежние записи остаются в них. На снимках только демонстрационные данные. Дневник хранится на устройстве. Подпись тестовая и меняется при пересборке. Удаление приложения удаляет записи. Для проверки используйте вымышленные данные. Коммит $GITHUB_SHA"

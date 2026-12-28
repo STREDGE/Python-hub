@@ -4,7 +4,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -57,8 +56,7 @@ final class WallpaperArt {
         c.translate(-text.getWidth()/2f, -text.getHeight()/2f);
         text.draw(c);
         c.restore();
-        c.translate(0, text.getHeight()/2f + 48f);
-        flourish(c);
+        Wordmark.drawMark(c, a.getString(R.string.app_name), 0, text.getHeight()/2f + 66f, 238f);
         return result;
     }
 
@@ -174,51 +172,6 @@ final class WallpaperArt {
         c.save();
         c.scale(1,(height*.65f + 156)/720f);
         c.drawCircle(0,0,720,light);
-        c.restore();
-    }
-
-    private static void flourish(Canvas c) {
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        Path path = new Path();
-        for (int side : new int[]{-1,1}) {
-            c.save();
-            c.scale(side,1);
-            path.rewind();
-            path.moveTo(24,2);
-            path.cubicTo(59,12,95,-13,143,-3);
-            p.setStyle(Paint.Style.STROKE);
-            p.setColor(0xd76b713e);
-            p.setStrokeWidth(2.4f);
-            c.drawPath(path,p);
-            p.setStyle(Paint.Style.FILL);
-            leaf(c,p,40,4,-35,27,0xe4727941);
-            leaf(c,p,65,2,23,25,0xdd85874b);
-            leaf(c,p,84,-2,-37,25,0xe4666b37);
-            leaf(c,p,108,-5,26,22,0xdd96914e);
-            p.setColor(0xffae884d);
-            c.drawCircle(155,-1,3.8f,p);
-            c.restore();
-        }
-        path.rewind();
-        path.moveTo(0,14);
-        path.cubicTo(-32,-7,-9,-22,0,-8);
-        path.cubicTo(9,-22,32,-7,0,14);
-        path.close();
-        p.setColor(0xffa66c43);
-        c.drawPath(path,p);
-    }
-
-    private static void leaf(Canvas c, Paint p, float x, float y, float tilt, float length, int color) {
-        c.save();
-        c.translate(x,y);
-        c.rotate(tilt);
-        Path leaf = new Path();
-        leaf.moveTo(0,0);
-        leaf.cubicTo(length*.26f,-7,length*.64f,-7,length,0);
-        leaf.cubicTo(length*.52f,5,length*.25f,7,0,0);
-        p.setColor(color);
-        c.drawPath(leaf,p);
         c.restore();
     }
 }

@@ -41,6 +41,7 @@ public final class Smoke extends Instrumentation {
                     "A fresh emulator install is required");
             Intent intent = new Intent(target, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             a = (MainActivity) startActivitySync(intent);
+            check("Рядом".contentEquals(a.getApplicationInfo().loadLabel(a.getPackageManager())), "Launcher name");
             waitForIdleSync();
             companionChoice();
             screen("home", () -> {
@@ -534,7 +535,7 @@ public final class Smoke extends Instrumentation {
         android.net.Uri photos=android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
         try(android.database.Cursor data=a.getContentResolver().query(photos,
                 new String[]{"_id","_size"},"_display_name LIKE ? AND is_pending=0",
-                new String[]{"Tiho-%.png"},null)){
+                new String[]{"Ryadom-%.png"},null)){
             check(data!=null && data.moveToFirst() && data.getLong(1)>0,"PNG missing from gallery");
             android.net.Uri saved=android.content.ContentUris.withAppendedId(photos,data.getLong(0));
             try(java.io.InputStream in=a.getContentResolver().openInputStream(saved)){
@@ -542,6 +543,15 @@ public final class Smoke extends Instrumentation {
                 meta.inJustDecodeBounds=true;
                 android.graphics.BitmapFactory.decodeStream(in,null,meta);
                 check(meta.outWidth==1080 && meta.outHeight==2340 && "image/png".equals(meta.outMimeType),"Export size or format");
+            }
+            try(java.io.InputStream in=a.getContentResolver().openInputStream(saved)){
+                Bitmap exported=android.graphics.BitmapFactory.decodeStream(in);
+                ui(()->{
+                    android.widget.ImageView picture=a.box.findViewWithTag("wallpaper");
+                    Bitmap shown=((android.graphics.drawable.BitmapDrawable)picture.getDrawable()).getBitmap();
+                    check(exported!=null && shown.sameAs(exported),"Gallery file differs from preview");
+                });
+                exported.recycle();
             }
         }
         screen("second background",()->click("Веточка"));
@@ -565,6 +575,7 @@ public final class Smoke extends Instrumentation {
                 android.widget.ImageView picture=a.box.findViewWithTag("wallpaper");
                 if(picture==null || !picture.getContentDescription().toString().startsWith(title))return;
                 Bitmap current=((android.graphics.drawable.BitmapDrawable)picture.getDrawable()).getBitmap();
+                check(picture.getContentDescription().toString().contains("«Рядом»"), "Missing brand");
                 check(current.getWidth()==1080 && current.getHeight()==2340,"Invalid wallpaper");
                 result[0]=current.copy(Bitmap.Config.ARGB_8888,false);
             });

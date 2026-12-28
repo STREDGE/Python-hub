@@ -29,9 +29,9 @@ adb shell settings put system screen_off_timeout 1800000
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell input keyevent 82
-adb install -t dist/Tiho-Ryadom.apk
+adb install -t dist/Ryadom.apk
 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-timeout 270 adb shell am instrument -w -r ru.tihoryadom.preview5.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt"
+timeout 270 adb shell am instrument -w -r ru.tihoryadom.preview6.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt"
 grep -v 'INSTRUMENTATION_STATUS: frame_' "$RUNNER_TEMP/result.txt" | tail -40
 if ! grep -q 'result=TIHO_OK' "$RUNNER_TEMP/result.txt"; then
     adb logcat -d -b crash | tail -100
