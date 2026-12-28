@@ -4,21 +4,26 @@ import android.content.res.ColorStateList;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.view.Gravity;
-import android.view.View;
+import android.view.*;
+import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import java.io.IOException;
-import java.io.InputStream;
 
 /** Only the stable choice is persisted. The artwork ships with the app. */
 final class Companions {
     private static final String KEY = "companion.v1", NONE = "none";
     private static final String[] IDS = {"mint","ember","daisy","snail"};
-    private static final String[] NAMES = {"Мята","Огонёк","Ромашка","Улитка"};
-    private static final String[] ASSETS = {"mint-ember","daisy-snail"};
+    private static final String[] NAMES = CompanionArt.NAMES;
     private final MainActivity a;
-    private final Bitmap[] sheets = new Bitmap[2];
+    private static final String[] POSITIONS={"Сверху слева","Сверху справа","Снизу слева","Снизу справа"};
+    private boolean motion=true;
+    private int corner=1;
+    private LinearLayout greeting;
+    int selected(){return selected;}
+    boolean moving(){return motion;}
+    CompanionArt current(){return selected<0?null:a.art.get(selected);}
+
     private int selected = -1;
     private boolean loaded;
 
@@ -28,6 +33,9 @@ final class Companions {
     boolean firstVisit() {
         if (loaded) return false;
         loaded = true;
+        motion=!"off".equals(a.read("companion.motion"));
+        try{corner=Math.floorMod(Integer.parseInt(a.read("companion.corner")),4);}
+        catch(NumberFormatException first){corner=1;}
         String saved = a.read(KEY);
         for (int i=0; i<IDS.length; i++) if (IDS[i].equals(saved)) selected=i;
         return selected<0 && !NONE.equals(saved) && a.storageAvailable();
@@ -37,82 +45,6 @@ final class Companions {
         selected=i;
         if (a.storageAvailable()) a.save(KEY, i<0 ? NONE : IDS[i]);
         next.run();
-    }
-
-    private Bitmap sheet(int index) {
-        if (sheets[index]==null) {
-            BitmapFactory.Options options=new BitmapFactory.Options();
-            options.inSampleSize=2;
-            try (InputStream source=a.getAssets().open("companions/"+ASSETS[index]+".png")) {
-                sheets[index]=BitmapFactory.decodeStream(source,null,options);
-            } catch (IOException ignored) {
-                // All actions and the visible names still work if artwork is unavailable.
-            }
-        }
-        return sheets[index];
-    }
-
-    /** A view onto one side of the original photograph. Never stretch the portrait. */
-    private final class Portrait extends View {
-        private final Bitmap image;
-        private final Rect crop;
-        private final Path mask=new Path();
-        private final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        private final RectF target=new RectF();
-        private final boolean close;
-        private final int index;
-
-        Portrait(int i,boolean close) {
-            super(a);
-            this.index=i;
-            this.close=close;
-            image=sheet(i/2);
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            int half=image==null?384:image.getWidth()/2;
-            int height=image==null?512:image.getHeight();
-            int left=i%2==0?0:half;
-            if(close) {
-                // Face centres are different, especially for the snail.
-                int[] x={353,1085,343,1036}, y={475,545,360,479};
-                int[] radius={332,345,338,267};
-                float unit=half/768f;
-                crop=new Rect(Math.round((x[i]-radius[i])*unit),Math.round((y[i]-radius[i])*unit),
-                              Math.round((x[i]+radius[i])*unit),Math.round((y[i]+radius[i])*unit));
-            } else {
-                crop=new Rect(left+3,Math.round(height*.035f),left+half-5,Math.round(height*.93f));
-            }
-        }
-
-        @Override protected void onMeasure(int ws,int hs){
-            int w=MeasureSpec.getSize(ws);
-            int h=close?w:Math.round((float)w*crop.height()/crop.width());
-            setMeasuredDimension(w,resolveSize(h,hs));
-        }
-
-        @Override protected void onDraw(Canvas c) {
-            target.set(0,0,getWidth(),getHeight());
-            mask.rewind();
-            float radius=close?getWidth()*.5f:a.dp(16);
-            mask.addRoundRect(target,radius,radius,Path.Direction.CW);
-            c.save();
-            c.clipPath(mask);
-            if(image!=null)c.drawBitmap(image,crop,target,brush);
-            else{
-                c.drawColor(QuietActivity.PALE);
-                brush.setColor(QuietActivity.MOSS);
-                brush.setTextAlign(Paint.Align.CENTER);
-                brush.setTextSize(getWidth()*.4f);
-                c.drawText(NAMES[index].substring(0,1),getWidth()/2f,getHeight()*.64f,brush);
-            }
-            c.restore();
-            if(close){
-                brush.setStyle(Paint.Style.STROKE);
-                brush.setStrokeWidth(a.dp(2));
-                brush.setColor(0xfffefaf0);
-                c.drawCircle(getWidth()*.5f,getHeight()*.5f,getWidth()*.5f-a.dp(1),brush);
-                brush.setStyle(Paint.Style.FILL);
-            }
-        }
     }
 
     private TextView label(String words,int size) {
@@ -165,7 +97,7 @@ final class Companions {
         card.setFocusable(true);
         card.setSelected(current);
         card.setOnClickListener(v->choose(index,a::home));
-        card.addView(new Portrait(index,false),-1,-2);
+        card.addView(new CompanionArt.Figure(a,index,false),-1,a.dp(129));
         TextView name=label((current?"✓  ":"")+NAMES[index],18);
         name.setTypeface(Typeface.SERIF);
         name.setMinHeight(a.dp(34));
@@ -181,7 +113,7 @@ final class Companions {
         title.setShadowLayer(a.dp(4),0,0,0xfffff8e9);
         if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
         a.text(first?"Выбери того, кто тебе по душе. Позже можно передумать."
-            :"Коснись портрета, чтобы выбрать того, кто тебе сейчас ближе.");
+            :"Выбери, кто побудет рядом. На главной фигурку можно перетащить в другой угол.");
         if(first)a.button("Мне сейчас нехорошо",()->choose(-1,a::choose));
         for(int r=0;r<2;r++){
             LinearLayout row=new LinearLayout(a){
@@ -201,6 +133,27 @@ final class Companions {
             ((LinearLayout.LayoutParams)row.getLayoutParams()).gravity=Gravity.CENTER_HORIZONTAL;
         }
         a.soft(first?"Пропустить":"Без персонажа",()->choose(-1,a::home));
+        if(!first){
+            CheckBox animate=new CheckBox(a);
+            animate.setText("Движения персонажа");
+            animate.setTextColor(QuietActivity.INK);
+            animate.setTextSize(17);
+            animate.setMinHeight(a.dp(48));
+            animate.setChecked(motion);
+            animate.setOnCheckedChangeListener((v,on)->{
+                motion=on;
+                a.save("companion.motion",on?"on":"off");
+            });
+            a.add(animate,-2);
+            Button position=a.soft("Место на главной · "+POSITIONS[corner],()->{});
+            position.setOnClickListener(v->new android.app.AlertDialog.Builder(a)
+                .setTitle("Где будет персонаж?")
+                .setSingleChoiceItems(POSITIONS,corner,(dialog,which)->{
+                    corner=which;a.save("companion.corner",""+corner);
+                    position.setText("Место на главной · "+POSITIONS[corner]);
+                    dialog.dismiss();
+                }).show());
+        }
     }
 
     void welcome(){
@@ -222,22 +175,92 @@ final class Companions {
         words.addView(title,-1,-2);
         words.addView(sub,-1,-2);
         row.addView(words,stretch());
-        if(selected>=0) {
-            LinearLayout photo=new LinearLayout(a);
-            photo.setOrientation(LinearLayout.VERTICAL);
-            photo.setGravity(Gravity.CENTER);
-            photo.setFocusable(true);
-            photo.setTag("home-"+IDS[selected]);
-            photo.setContentDescription(NAMES[selected]+". Сменить персонажа");
-            photo.setOnClickListener(v->picker(false,a::home));
-            photo.addView(new Portrait(selected,true),a.dp(88),a.dp(88));
-            TextView name=label(NAMES[selected],15);
-            name.setTypeface(Typeface.SERIF,Typeface.ITALIC);
-            name.setTextColor(0xff464d2e);
-            photo.addView(name,-1,-2);
-            row.addView(photo,a.dp(96),-2);
-        }
+        greeting=row;
         a.add(row,-2);
+    }
+
+    /** Dock next to a real layout sibling, so even long text never sits beneath the figure. */
+    void place(Button space){
+        if(selected<0)return;
+        LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)space.getLayoutParams();
+        a.box.removeView(space);
+        LinearLayout bottom=new LinearLayout(a);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        bottom.addView(space,stretch());
+        a.box.addView(bottom,lp);
+        a.box.setClipChildren(false);
+        greeting.setClipChildren(false);
+        bottom.setClipChildren(false);
+        CompanionArt.Figure friend=new CompanionArt.Figure(a,selected,motion);
+        friend.setTag("home-"+IDS[selected]);
+        friend.setFocusable(true);
+        friend.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        friend.setContentDescription(NAMES[selected]+". Сменить персонажа. Положение можно изменить во вкладке «Кто рядом».");
+        friend.setOnClickListener(v->picker(false,a::home));
+        Dock dock=new Dock(friend,greeting,bottom);
+        friend.setOnTouchListener(dock);
+        dock.attach(false);
+    }
+
+    private final class Dock implements View.OnTouchListener {
+        private final View v;
+        private final LinearLayout top,bottom;
+        private final Rect visible=new Rect();
+        private final int[] origin=new int[2];
+        private float startX,startY;
+        private boolean dragging;
+
+        Dock(View v,LinearLayout top,LinearLayout bottom){this.v=v;this.top=top;this.bottom=bottom;}
+
+        void attach(boolean reveal){
+            if(v.getParent()!=null)((ViewGroup)v.getParent()).removeView(v);
+            LinearLayout row=corner<2?top:bottom;
+            row.addView(v,corner%2,new LinearLayout.LayoutParams(a.dp(112),a.dp(132)));
+            if(reveal)v.post(()->v.requestRectangleOnScreen(new Rect(0,0,v.getWidth(),v.getHeight()),true));
+        }
+
+        public boolean onTouch(View view,MotionEvent event){
+            float x=event.getRawX(), y=event.getRawY();
+            View parent=(View)v.getParent();
+            switch(event.getActionMasked()){
+                case MotionEvent.ACTION_DOWN -> {
+                    startX=x;startY=y;dragging=false;
+                    v.getLocationOnScreen(origin);
+                    Viewport.bounds(a.box,visible);
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                case MotionEvent.ACTION_MOVE -> {
+                    if(!dragging && Math.hypot(x-startX,y-startY)>ViewConfiguration.get(a).getScaledTouchSlop()){
+                        dragging=true;parent.setTranslationZ(a.dp(8));
+                    }
+                    if(dragging){
+                        float left=Math.max(visible.left,Math.min(visible.right-v.getWidth(),origin[0]+x-startX));
+                        float topEdge=Math.max(visible.top,Math.min(visible.bottom-v.getHeight(),origin[1]+y-startY));
+                        v.setTranslationX(left-origin[0]);v.setTranslationY(topEdge-origin[1]);
+                    }
+                }
+                case MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {
+                    boolean release=event.getActionMasked()==MotionEvent.ACTION_UP;
+                    v.getParent().requestDisallowInterceptTouchEvent(false);
+                    v.setTranslationX(0);v.setTranslationY(0);parent.setTranslationZ(0);
+                    if(release && dragging){
+                        corner=(y>=visible.centerY()?2:0)+(x>=visible.centerX()?1:0);
+                        a.save("companion.corner",""+corner);
+                        v.post(()->{if(v.isAttachedToWindow())attach(true);});
+                    }else if(release)v.performClick();
+                    dragging=false;
+                }
+            }
+            return true;
+        }
+    }
+
+    private static final class Viewport {
+        static void bounds(View content,Rect out){
+            View scroll=(View)content.getParent();
+            int[] xy=new int[2];scroll.getLocationOnScreen(xy);
+            out.set(xy[0]+content.getPaddingLeft(),xy[1],xy[0]+scroll.getWidth()-content.getPaddingRight(),xy[1]+scroll.getHeight());
+        }
     }
 
     void praise(String words) {
@@ -246,9 +269,9 @@ final class Companions {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setBackground(a.shape(QuietActivity.PAPER,22,0xffffffff));
         row.setPadding(a.dp(10),a.dp(11),a.dp(12),a.dp(11));
-        Portrait face=new Portrait(selected,true);
+        CompanionArt.Figure face=new CompanionArt.Figure(a,selected,motion);
         face.setTag("praise-"+IDS[selected]);
-        row.addView(face,a.dp(64),a.dp(64));
+        row.addView(face,a.dp(84),a.dp(98));
         TextView phrase=label(words,20);
         phrase.setTag("praise");
         phrase.setPadding(a.dp(12),0,0,0);

@@ -50,7 +50,7 @@ public final class MainActivity extends QuietActivity {
     static final String[] DETAILS={"Ровный счёт и раскрывающийся цветок","От пяти вещей вокруг до одного вкуса",
         "Тепло, свежесть, звуки и прикосновения","Мягкое расслабление мышц","Пять движений с показом",
         "Пять полей с фигурками. На каждом найди один цвет","Отыскать детали на пяти картинах","Погладить, покормить или поиграть",
-        "Выбрать уход для каждого растения","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут","Собрать девять групп без спешки","Понять, чего хочется и что может помочь","Выбрать посильное действие на сейчас","Пять раз найти цифру в сетке 9 × 9"};
+        "Выбрать уход для каждого растения","Отнестись к себе с пониманием","Сделать что-то для себя за 1–5 минут","Собрать девять рядов одинаковых персонажей","Понять, чего хочется и что может помочь","Выбрать посильное действие на сейчас","Пять раз найти цифру в сетке 9 × 9"};
     WallpaperSave pendingWallpaper;
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         if(WallpaperSave.result(this,requestCode,resultCode,data))return;
@@ -62,7 +62,8 @@ public final class MainActivity extends QuietActivity {
     }
 
     final Praise praise = new Praise();
-    private final Companions companions = new Companions(this);
+    final CompanionArt.Set art = new CompanionArt.Set(this);
+    final Companions companions = new Companions(this);
     private final Random random=new Random();
     private int initial=-1;
     private String previous="";
@@ -122,12 +123,12 @@ public final class MainActivity extends QuietActivity {
         soft("Дневник состояния",()->new Journal(this).open());
         soft("Что мне помогало",()->new Journal(this).allOutcomes());
         reminder();
-        soft("Моё пространство   ›",this::space);
+        companions.place(soft("Моё пространство   ›",this::space));
     }
 
     private void space(){
         page("Моё пространство",this::home);
-        row("Кто рядом","Выбрать или сменить персонажа",()->companions.picker(false,this::space));
+        row("Кто рядом","Выбрать персонажа, его место и движения",()->companions.picker(false,this::space));
         row("Слова поддержки","Тёплые фразы, избранное и свои слова",()->new Journal(this).words());
         row("Копилка радости","Небольшие приятные моменты",()->new Journal(this).joy());
         row("На следующую встречу","Заметки для разговора с психологом",()->new Journal(this).therapy());
