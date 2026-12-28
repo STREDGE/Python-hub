@@ -42,6 +42,7 @@ public final class Smoke extends Instrumentation {
             Intent intent = new Intent(target, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             a = (MainActivity) startActivitySync(intent);
             waitForIdleSync();
+            companionChoice();
             screen("home", () -> {
                 check((a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0,
                         "Secure flag missing");
@@ -462,6 +463,7 @@ public final class Smoke extends Instrumentation {
             for(String reply:new String[]{"Легче","Без изменений","Хуже","Трудно сказать","Пропустить и вернуться"})
                 check(find(a.box,reply)!=null,"Missing check-in option "+reply);
         });
+        ui(()->check(a.box.findViewWithTag("praise-mint")!=null,"Missing companion at check-in"));
         capture("five");
         screen("store feedback",()->{
             click("3");click("Легче");
@@ -601,6 +603,78 @@ public final class Smoke extends Instrumentation {
                 .contains(marker),"Plaintext diary");
         }
         check(new Vault(a).read("entries").equals(entries.toString()), "Journal reopen failed");
+    }
+
+    private void reopen() {
+        MainActivity previous=a;
+        Intent launch=new Intent(getTargetContext(),MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        a=(MainActivity)startActivitySync(launch);
+        waitForIdleSync();
+        check(a!=previous,"Did not recreate activity");
+    }
+
+    private void companionChoice() throws Throwable {
+        String key="companion.v1";
+        String[] ids={"mint","ember","daisy","snail"};
+        screen("first choice",()->{
+            check((a.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE)!=0,"Chooser not secure");
+            check(find(a.box,"Пропустить")!=null && find(a.box,"Мне сейчас нехорошо")!=null,"Missing bypass");
+            check(find(a.getWindow().getDecorView(),"Срочная помощь")!=null,"Help unreachable");
+            for(String id:ids)check(a.box.findViewWithTag("pick-"+id)!=null,"Missing "+id);
+        });
+        capture("companions");
+        screen("choose mint",()->{
+            check(a.box.findViewWithTag("pick-mint").performClick(),"Mint not selectable");
+            check("mint".equals(new Vault(a).read(key)) && a.box.findViewWithTag("home-mint")!=null,"Initial choice");
+        });
+        screen("open picker tab",()->{
+            click("Кто рядом");
+            check(a.box.findViewWithTag("pick-mint").isSelected(),"Current choice not marked");
+        });
+        capture("switch");
+        screen("cancel changing",()->{
+            a.onBackPressed();
+            check(a.box.findViewWithTag("home-mint")!=null,"Back changed companion");
+        });
+        for(int i=1;i<ids.length;i++){
+            int index=i;
+            screen("select "+ids[i],()->{
+                check(a.box.findViewWithTag("home-"+ids[index-1]).performClick(),"Portrait shortcut");
+                check(a.box.findViewWithTag("pick-"+ids[index]).performClick(),"Pick character");
+                check(ids[index].equals(new Vault(a).read(key)) && a.box.findViewWithTag("home-"+ids[index])!=null,
+                    "Character change not saved");
+            });
+            if(i==1)capture("ember");
+            if(i==2)capture("daisy");
+        }
+        reopen();
+        screen("reopen with snail",()->{
+            check(a.box.findViewWithTag("home-snail")!=null,"Did not restore companion on restart");
+            check(a.entries().length()==0,"Picking a companion created a journal entry");
+        });
+        capture("snail");
+        screen("turn off",()->{
+            click("Кто рядом");
+            click("Без персонажа");
+            check("none".equals(a.read(key)) && a.box.findViewWithTag("home-snail")==null,"Did not hide companion");
+            // Exercise the fresh-launch skip path without touching any personal data.
+            a.save(key,"");
+        });
+        reopen();
+        screen("skip",()->{
+            click("Пропустить");
+            check("none".equals(a.read(key)),"Skip not persisted");
+        });
+        reopen();
+        screen("reopen after skip",()->{
+            check(find(a.box,"Пропустить")==null && find(a.box,"Кто рядом")!=null,"Repeated onboarding");
+            click("Моё пространство   ›");
+            View item=find(a.box,"Кто рядом");
+            check(((View)item.getParent().getParent()).performClick(),"Space shortcut");
+            check(a.box.findViewWithTag("pick-mint").performClick(),"Could not choose after skip");
+            check(a.entries().length()==0,"Character settings modified journal");
+        });
     }
 
     private void capture(String name) throws Throwable {capture(name,null);}

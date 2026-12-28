@@ -31,7 +31,7 @@ adb shell wm dismiss-keyguard
 adb shell input keyevent 82
 adb install -t dist/Tiho-Ryadom.apk
 adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-timeout 270 adb shell am instrument -w -r ru.tihoryadom.preview4.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt"
+timeout 270 adb shell am instrument -w -r ru.tihoryadom.preview5.test/ru.tihoryadom.Smoke > "$RUNNER_TEMP/result.txt"
 grep -v 'INSTRUMENTATION_STATUS: frame_' "$RUNNER_TEMP/result.txt" | tail -40
 if ! grep -q 'result=TIHO_OK' "$RUNNER_TEMP/result.txt"; then
     adb logcat -d -b crash | tail -100
@@ -58,7 +58,7 @@ with wave.open('dist/chime.wav','wb') as out:
     out.writeframes(pcm)
 PY
 python3 -m pip install -q pillow==11.3.0
-for name in home dog care garden game meadow underwater toys space city colordone sisters sea peach park piano zoom digits praise five outcomes calendar pause clarity wallpaper preview branch; do
+for name in companions switch home ember daisy snail dog care garden game meadow underwater toys space city colordone sisters sea peach park piano zoom digits praise five outcomes calendar pause clarity wallpaper preview branch; do
     sed -n "s/^INSTRUMENTATION_STATUS: frame_$name=//p" "$RUNNER_TEMP/result.txt" | tr -d '\r\n' | base64 -d > "dist/$name.png"
     test -s "dist/$name.png"
     # Only the clean test installation with synthetic example data.
@@ -66,9 +66,9 @@ for name in home dog care garden game meadow underwater toys space city colordon
 import sys, base64, io
 from PIL import Image
 img = Image.open("dist/" + sys.argv[1] + ".png").convert('RGB')
-img.thumbnail((202,445))
+img.thumbnail((198,431))
 out = io.BytesIO()
-img.save(out, format="JPEG", quality=48)
+img.save(out, format="JPEG", quality=46)
 print("PREVIEW_" + sys.argv[1] + "=" + base64.b64encode(out.getvalue()).decode())
 PY
 done

@@ -62,6 +62,7 @@ public final class MainActivity extends QuietActivity {
     }
 
     final Praise praise = new Praise();
+    private final Companions companions = new Companions(this);
     private final Random random=new Random();
     private int initial=-1;
     private String previous="";
@@ -110,12 +111,12 @@ public final class MainActivity extends QuietActivity {
     }
 
     @Override void home(){
+        if(companions.firstVisit()){
+            companions.picker(true,null);
+            return;
+        }
         page("",null);
-        TextView title=label("Как ты сейчас?",35);title.setTypeface(Typeface.SERIF);
-        title.setPadding(0,dp(22),0,0);title.setShadowLayer(dp(4),0,0,0xfffff4e3);
-        TextView sub=label("Можно на минуту остановиться",19);
-        sub.setTypeface(Typeface.SERIF,Typeface.ITALIC);sub.setTextColor(0xff596046);
-        sub.setPadding(0,0,0,dp(18));sub.setShadowLayer(dp(4),0,0,0xfffff4e3);
+        companions.welcome();
         Button main=button("Мне сейчас нехорошо",this::choose);
         main.setTextSize(19);main.setMinHeight(dp(62));
         soft("Дневник состояния",()->new Journal(this).open());
@@ -126,6 +127,7 @@ public final class MainActivity extends QuietActivity {
 
     private void space(){
         page("Моё пространство",this::home);
+        row("Кто рядом","Выбрать или сменить персонажа",()->companions.picker(false,this::space));
         row("Слова поддержки","Тёплые фразы, избранное и свои слова",()->new Journal(this).words());
         row("Копилка радости","Небольшие приятные моменты",()->new Journal(this).joy());
         row("На следующую встречу","Заметки для разговора с психологом",()->new Journal(this).therapy());
@@ -271,7 +273,7 @@ public final class MainActivity extends QuietActivity {
     void showFeedback(String kind,String question){
         updateLog(-1,"",null,false);
         page("Как ты сейчас?",this::choose);
-        heading(kind).setTag("praise");
+        companions.praise(kind);
         text(question);say(kind+" Как ты сейчас? "+question);
         int[] end={-1};
         label("По желанию · 0 — спокойно, 10 — очень тяжело",15);

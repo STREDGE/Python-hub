@@ -6,11 +6,11 @@ android {
     namespace 'ru.tihoryadom'
     compileSdk 35
     defaultConfig {
-        applicationId 'ru.tihoryadom.preview4'
+        applicationId 'ru.tihoryadom.preview5'
         minSdk 26
         targetSdk 35
-        versionCode 4
-        versionName '0.4.0'
+        versionCode 5
+        versionName '0.5.0'
         testInstrumentationRunner 'ru.tihoryadom.Smoke'
     }
     compileOptions {
