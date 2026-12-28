@@ -43,13 +43,13 @@ final class Scenes {
         {0xfff5c2a8,0xfffbefd5,0xffa95e4e,0xffd98777,0xffdb9350,0xffb35d2c,0xff853c20,0xffffe0b0,0xff617b44}
     };
     private static final int[] TILT = {0,-10,8,-6,12};
-    private static final String GARDEN_INTRO = "Выбери инструмент и коснись растения.";
+    private static final String GARDEN_INTRO = "Выбери инструмент и коснись ромашки.";
     private static final String[] OBSERVATIONS = {
-        "Посмотри, как свет ложится на лепестки розы.",
-        "Если хочется, найди самый светлый лепесток пиона.",
-        "Присмотрись к золотистой серединке ромашки.",
+        "Посмотри, как свет ложится на белые лепестки.",
+        "Заметь, как переливаются светло-розовые лепестки.",
+        "Присмотрись к улыбке фиолетовой ромашки.",
         "Можно сравнить оттенки зелени на листьях.",
-        "Какой из трёх цветков сегодня притягивает взгляд?"
+        "Какая из трёх ромашек сегодня притягивает взгляд?"
     };
     private static final String[] DOG_ACTIONS = {
         "Погладить", "Покормить", "Дать воды", "Поиграть с мячом", "Уложить спать", "Расчесать"
@@ -62,7 +62,7 @@ final class Scenes {
         "Щенок уютно устроился и задремал. Можно немного побыть с ним в тишине.",
         "Щётка мягко скользит по шёрстке. Щенок довольно щурится."
     };
-    private static final String[] PLANTS = {"Роза", "Пион", "Ромашка"};
+    private static final String[] PLANTS = {"Белая ромашка", "Розовая ромашка", "Фиолетовая ромашка"};
     private static final String[] TOOLS = {"Лейка", "Удобрение", "Салфетка"};
     private static final String[] NEEDS = {"Сухая\nземля", "Нужна\nподкормка", "Пыльные\nлистья"};
     private static final String[] HELP = {
@@ -71,17 +71,20 @@ final class Scenes {
         "Пыль с листьев можно снять салфеткой."
     };
     private static final String[] PROMPTS = {
-        "В каком горшке сухая земля?", "Какому растению нужна подкормка?",
+        "В каком горшке сухая земля?", "Какой ромашке нужна подкормка?",
         "На каких листьях собралась пыль?"
     };
     private static final String[][] REPLIES = {
-        {"Вода впиталась в землю у розы.", "Корни розы получили питание.", "На листьях розы снова играет свет."},
-        {"Земля под пионом стала влажной.", "У пиона есть питание для пышных лепестков.", "Листья пиона блестят."},
-        {"Капли воды дошли до корней ромашки.", "У ромашки есть силы для роста.", "Листья ромашки теперь чистые."}
+        {"Земля под белой ромашкой стала влажной.", "Корни белой ромашки получили питание.",
+            "На листьях белой ромашки снова играет свет."},
+        {"Розовая ромашка напилась воды.", "Подкормка поможет розовой ромашке расти.",
+            "Как блестят листья розовой ромашки!"},
+        {"Вода дошла до корней фиолетовой ромашки.", "У фиолетовой ромашки есть силы для роста.",
+            "Листья фиолетовой ромашки теперь чистые."}
     };
     private static final String GARDEN_KEY = "garden.v1";
     private static final String ROUND_KEY = "garden.order.v1";
-    private static final String BLOOMING = "Все три растения цветут. Сад останется таким до следующей встречи.";
+    private static final String BLOOMING = "Все три ромашки цветут. Сад останется таким до следующей встречи.";
     private static final int INK = 0xff413629, CREAM = 0xfffff2ce;
 
     private final MainActivity a;
@@ -178,7 +181,10 @@ final class Scenes {
             TextView label = labels[i] = new TextView(a);
             label.setText(PLANTS[i]);
             label.setTextColor(0xff293c25);
-            label.setTextSize(16);
+            label.setTextSize(15);
+            label.setMinLines(2);
+            label.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
+            label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
             label.setTypeface(Typeface.SERIF,Typeface.BOLD);
             label.setGravity(Gravity.CENTER);
             label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -244,7 +250,7 @@ final class Scenes {
     }
 
     private String gardenGreeting() {
-        if (garden==0) return "Подписи подскажут, что нужно каждому цветку.";
+        if (garden==0) return "Подписи подскажут, что нужно белой, светло-розовой и фиолетовой ромашкам.";
         if (garden==511) {
             int note = advance("garden.bloom.v1",OBSERVATIONS.length);
             return OBSERVATIONS[note]+" Все цветы останутся здесь.";
@@ -271,7 +277,7 @@ final class Scenes {
         a.save(ROUND_KEY,Integer.toString(round));
         a.save(GARDEN_KEY,"0");
         refreshGarden();
-        answer("Новые бутоны на окне. Посмотри, что сейчас нужно каждому растению.");
+        answer("На окне три новые ромашки. Посмотри, что сейчас нужно каждой из них.");
     }
 
     private int care(int i) {
@@ -337,7 +343,7 @@ final class Scenes {
             animate(420);
             if (garden==511) answer(BLOOMING);
             else if (need<0) answer(PLANTS[i]+" уже цветёт. Можно выбрать другой горшок.");
-            else answer(PLANTS[i]+". "+HELP[need]+" Выбери инструмент и коснись растения.");
+            else answer(PLANTS[i]+". "+HELP[need]+" Выбери инструмент и коснись ромашки.");
             return;
         }
         action = armed;
@@ -347,12 +353,12 @@ final class Scenes {
         refreshGarden();
         animate(1550);
         String note = REPLIES[i][action];
-        if (garden==511) note += " Все три растения цветут. Как здорово у тебя получается заботиться о саде!";
+        if (garden==511) note += " Все три ромашки цветут. Как здорово у тебя получается заботиться о саде!";
         else if (care(i)==7) note += " "+PLANTS[i]+" в цвету! Сколько тепла в твоей заботе.";
         answer(note);
         if(garden==511){
             replant.setVisibility(View.GONE);
-            a.goalReached("Все три растения цветут! Как здорово у тебя получается заботиться о саде.",1650);
+            a.goalReached("Все три ромашки цветут! Как здорово у тебя получается заботиться о саде.",1650);
         }
     }
 
@@ -819,7 +825,7 @@ final class Scenes {
         }
 
         private void windowsill(Canvas c) {
-            Conservatory.draw(c,garden,selected,action,phase);
+            Conservatory.draw(c,a.art.get(2),garden,selected,action,phase);
         }
     }
 }

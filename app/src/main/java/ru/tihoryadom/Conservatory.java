@@ -11,7 +11,7 @@ import android.graphics.Shader;
 
 import java.util.Random;
 
-/** A sunlit conservatory in 360 x 320 scene coordinates. All artwork is drawn here. */
+/** A sunlit conservatory in 360 x 320 scene coordinates. The daisy portraits come from the companion artwork. */
 final class Conservatory {
     private static final int IVORY = 0xfffff4d8, WHITE = 0xfffffef2;
     private static final int DARK = 0xff244f42;
@@ -21,11 +21,6 @@ final class Conservatory {
         {0xff1f4940, 0xff48794c, 0xff9aa94f, 0xffd8da85},
         {0xff29573f, 0xff609345, 0xffb3c352, 0xffe6e492},
         {0xff204942, 0xff476e49, 0xff959f51, 0xffcbd179}
-    };
-    private static final int[][] COROLLA = {
-        {0xff902840, 0xffdb4d54, 0xffff9771, 0xffffd6a5},
-        {0xff842446, 0xffc43365, 0xfff87c9b, 0xffffc5ce},
-        {0xffad9257, 0xffe6dcb1, 0xfffff9e3, 0xffffffff}
     };
     private static final int[][] GLAZE = {
         {0xff988369, 0xfff6dfb8, 0xffffffec, 0xffd6d3bc, 0xff918f82},
@@ -48,7 +43,7 @@ final class Conservatory {
         p.setStrokeJoin(Paint.Join.ROUND);
     }
 
-    static void draw(Canvas c, int garden, int selected, int action, float phase) {
+    static void draw(Canvas c, CompanionArt daisy, int garden, int selected, int action, float phase) {
         Conservatory art = new Conservatory(c);
         if (background == null) {
             Bitmap pane = Bitmap.createBitmap(900, 800, Bitmap.Config.ARGB_8888);
@@ -69,20 +64,17 @@ final class Conservatory {
                 art.oval(0,249,51,10,0x9dfff9c9);
                 art.oval(0,250,47,7,0xff60815a);
             }
-            if (moving && mask == 7) {
-                art.plant(j,mask,Math.max(0,(phase-.14f)/.86f));
-            } else {
-                if (plants[j] == null || cachedCare[j] != mask) {
-                    Bitmap layer = Bitmap.createBitmap(336,660,Bitmap.Config.ARGB_8888);
-                    Canvas pc = new Canvas(layer);
-                    pc.scale(3,3);
-                    pc.translate(56,-40);
-                    new Conservatory(pc).plant(j,mask,mask==7 ? 1 : 0);
-                    plants[j] = layer;
-                    cachedCare[j] = mask;
-                }
-                art.image(plants[j],-56,40,56,260);
+            if (plants[j] == null || cachedCare[j] != mask) {
+                Bitmap layer = Bitmap.createBitmap(336,660,Bitmap.Config.ARGB_8888);
+                Canvas pc = new Canvas(layer);
+                pc.scale(3,3);
+                pc.translate(56,-40);
+                new Conservatory(pc).plant(j,mask);
+                plants[j] = layer;
+                cachedCare[j] = mask;
             }
+            art.image(plants[j],-56,40,56,260);
+            art.bloom(daisy,j,mask,moving ? phase : 1f);
             if (moving) art.care(action,phase);
             art.badge(mask,chosen,action<0 ? phase : 1);
             c.restore();
@@ -308,42 +300,43 @@ final class Conservatory {
         bend(x+.5f,y,bend+.6f,mid,endX+.5f,endY,width*.42f,0xff87a253);
     }
 
-    private void plant(int j,int mask,float bloom) {
-        int shift=j==0?-4:j==1?3:2;
-        float top=(j==0?101:j==1?91:104)-2*Integer.bitCount(mask);
-        float bend=j==1?-8:7;
+    private static final int[] STEM_X = {-3, 1, 3};
+    private static final int[] BLOOM_Y = {110, 100, 108};
+    private static final int[] TILT = {-9, 3, 8};
+
+    // Keep the three familiar faces visible even before the first watering.
+    // The mask already contains the new mark when the care animation starts.
+    private void bloom(CompanionArt daisy,int j,int mask,float phase) {
+        float count = Integer.bitCount(mask);
+        float growth = Math.max(0, count - (1-phase));
+        float sway = sin(phase*Math.PI) * (j==2 ? -1 : 1);
+        float x = STEM_X[j] + 2*sway;
+        float y = BLOOM_Y[j] - 4*growth - 2*sway*sway;
+        float diameter = 70 + 7*growth;
+        glow(x+2, y+5, diameter*.57f, 0x90503d21);
+        daisy.gardenBloom(c,x,y,diameter,j,TILT[j]+6*sway);
+    }
+
+    private void plant(int j,int mask) {
         pot(j,mask);
-        // Strata of foliage, side shoots and a scattering of little blossoms.
+        // Keep the foliage low to give each pot a single, clearly readable face.
         for (int side : new int[]{-1,1}) {
-            float x=side*30;
-            float y=122+side*7+(j==1?7:0);
-            stem(0,191,x,y,side*36,2.4f);
+            stem(0,191,side*27,140,side*35,2.4f);
             for (int k=0;k<4;k++) {
                 float u=side*(11+4*k), v=181-12*k;
-                leaf(u,v,side*(58-k*6),34-k*2,j==2?5:9,j,true);
-                leaf(u,v,-side*(26+k*7),27,j==2?4:8,j,true);
+                leaf(u,v,side*(58-k*6),34-k*2,j==2?7:9,j,true);
+                leaf(u,v,-side*(26+k*7),27,j==2?6:8,j,true);
             }
-            if (j==2 || side==1) {
-                bloom(x,y,side*18,j==2?.47f:.40f+bloom*.14f,j,1);
-            } else bud(x,y,-19,.72f,j);
-            stem(0,191,side*41,147,side*33,1.3f);
-            for (int k=0;k<5;k++) {
-                float u=side*(36+9*sin(k*2.15)), v=142+k*5;
-                line(side*35,v+5,u,v,.9f,0xff5b8440);
-                smallFlower(u,v,k%2==0?3.5f:2.7f,j==2 ? 0xffffb159 : 0xfffff1cb);
-            }
+            leaf(side*27,141,side*36,29,8,j,true);
+            leaf(side*29,157,side*64,25,8,j,true);
         }
-        stem(0,192,shift,top,bend,3.8f);
-        for (int k=0;k<6;k++) {
+        stem(0,192,STEM_X[j],BLOOM_Y[j],j==1?-8:7,3.8f);
+        for (int k=0;k<5;k++) {
             int side=k%2==0?1:-1;
             float y=190-13*k;
             float u=side*(4+k%3);
-            leaf(u,y,side*(63-k*4),k==0?39:34,j==2?6:11,j,true);
-            if (j==1) leaf(u,y,side*(35-2*k),30,8,j,true);
+            leaf(u,y,side*(63-k*4),k==0?39:34,j==2?8:11,j,true);
         }
-        if (bloom < .16f) bud(shift,top,j==1?8:-9,1+.07f*Integer.bitCount(mask),j);
-        if (bloom > 0) bloom(shift,top,j==2?-9:5,(.35f+.65f*bloom)*(j==1?1.13f:1),j,bloom);
-        // Trailing leaves over the ceramic rim.
         for (int k=0;k<4;k++) {
             int side=k%2==0?1:-1;
             leaf(side*(10+k*4),186,side*(95+15*k),k%2==0?23:19,7,j,true);
@@ -362,123 +355,6 @@ final class Conservatory {
         }
         disc(0,0,r*.44f,0xffe6a438);
         c.restore();
-    }
-
-    private void bud(float x,float y,float tilt,float size,int j) {
-        int[] tone=COROLLA[j];
-        c.save(); c.translate(x,y); c.rotate(tilt); c.scale(size,size);
-        if (j==1) c.scale(1.13f,1);
-        for (int k=0;k<5;k++) {
-            c.save(); c.rotate((k-2)*17,0,13);
-            wash(-4,15,2,-21,tone[0],tone[1],tone[2],tone[3]);
-            c.drawOval(-8,-20+k%2,8,15,p);
-            c.restore();
-        }
-        for (int k=0;k<3;k++) {
-            c.save();
-            if (k%2==1) c.scale(-1,1);
-            c.translate(0,k*3);
-            start(-13,-12);
-            path.cubicTo(-4,-10,11,-7,11,7);
-            path.cubicTo(-9,19,-19,8,-13,-12);
-            wash(-14,-7,9,10,tone[3],tone[2],tone[1],tone[0]);
-            c.drawPath(path,p);
-            bend(-13,-12,4,-8,8,0,1.1f,tone[3]);
-            c.restore();
-        }
-        for (int k=-1;k<=1;k++) {
-            leaf(0,17,k*39,k==0?12:21,4.5f,j,false);
-        }
-        c.restore();
-    }
-
-    private void bloom(float x,float y,float tilt,float size,int j,float opening) {
-        c.save(); c.translate(x,y); c.rotate(tilt); c.scale(size,size*.96f);
-        oval(0,4,30,26,0x38212a22);
-        if (j==2) daisy();
-        else {
-            int[] tone=COROLLA[j];
-            int layers=j==0?5:4;
-            int[] count=j==0 ? new int[]{7,7,6,5,4} : new int[]{15,13,11,9};
-            for (int layer=0;layer<layers;layer++) {
-                int n=count[layer];
-                float radius=34-layer*(j==0?6.6f:7.3f);
-                float width=radius*(j==0?.58f:.32f);
-                c.rotate(31+opening*(5-layer*3));
-                wash(0,0,0,-radius,tone[0],tone[1],tone[2],tone[3]);
-                Shader gradient=p.getShader();
-                for (int k=0;k<n;k++) {
-                    c.rotate(360f/n);
-                    c.save();
-                    float h=radius*(1+.07f*sin(k*2.6+layer));
-                    float w=width*(1+.1f*sin(k*1.4));
-                    c.scale(1,1-.08f*(k%2));
-                    start(0,0);
-                    if (j==0) {
-                        path.cubicTo(-w*.54f,-h*.32f,-w*1.65f,-h*.84f,-w*.57f,-h*.96f);
-                        path.cubicTo(-w*.25f,-h*1.02f,w*.9f,-h*1.03f,w,-h*.64f);
-                        path.cubicTo(w*.85f,-h*.31f,w*.4f,-h*.16f,0,0);
-                    } else {
-                        path.cubicTo(-w,-h*.42f,-w*1.37f,-h*.88f,-w*.6f,-h*.91f);
-                        path.quadTo(-w*.3f,-h*1.11f,0,-h*.94f);
-                        path.quadTo(w*.54f,-h*1.07f,w*.71f,-h*.89f);
-                        path.cubicTo(w*1.3f,-h*.91f,w*.89f,-h*.22f,0,0);
-                    }
-                    fill(WHITE); p.setShader(gradient); c.drawPath(path,p);
-                    stroke(.65f,0x51fff3d4);
-                    if (j==0) {
-                        bend(-w*.68f,-h*.9f,w*.5f,-h*.91f,w*.85f,-h*.56f,1.35f,0x80ffe6ba);
-                        bend(-w*.52f,-h*.4f,w*.21f,-h*.65f,w*.86f,-h*.57f,.95f,0x619c2935);
-                    } else {
-                        bend(-w*.21f,-h*.23f,-w*.5f,-h*.48f,-w*.24f,-h*.85f,.95f,0x4effd8ca);
-                        bend(w*.05f,-h*.31f,w*.59f,-h*.63f,w*.5f,-h*.85f,.8f,0x54801a43);
-                    }
-                    c.restore();
-                }
-            }
-            if (j==0) {
-                disc(0,0,4.2f,tone[0]);
-                start(-3,3);
-                path.cubicTo(-8,-3,3,-7,3,-1);
-                path.quadTo(3,3,-1,1);
-                stroke(1.65f,tone[2]);
-            } else {
-                for (int k=0;k<23;k++) {
-                    c.rotate(137.5f);
-                    float d=2+k*.23f;
-                    line(0,0,0,d,.78f,0xffde883e);
-                    disc(0,d,1.2f,k%2==0?0xffffd66f:0xffffecab);
-                }
-            }
-        }
-        c.restore();
-    }
-
-    private void daisy() {
-        for (int ring=0;ring<2;ring++) {
-            wash(0,-7,0,-29,0xffcf9c44,ring==0?0xffefe0b2:0xfffff8dd,WHITE);
-            Shader paint=p.getShader();
-            c.rotate(12);
-            for (int k=0;k<15;k++) {
-                c.rotate(24);
-                float h=34-4*ring+2*sin(2.4*k);
-                start(-2,-6);
-                path.cubicTo(-7,-12,-6,-h,0,-h);
-                path.cubicTo(6,-h,6,-13,2,-6);
-                path.close();
-                fill(WHITE); p.setShader(paint); c.drawPath(path,p);
-                stroke(.65f,0xffd5c6a5);
-                bend(0,-9,2,-19,0,-h+4,.72f,0x8dd3c197);
-            }
-        }
-        fill(WHITE);
-        p.setShader(new RadialGradient(2,-4,15,0xffffed83,0xffb95b14,CLAMP));
-        c.drawCircle(0,0,12,p);
-        for (int k=1;k<80;k++) {
-            c.rotate(137.5f);
-            float d=1.25f*(float)Math.sqrt(k);
-            disc(0,d,.87f,k%3==0?0xffcc7018:0xffffd74a);
-        }
     }
 
     private void enamel(int j,float r) {
@@ -589,7 +465,7 @@ final class Conservatory {
         if (action==2) {
             c.save();
             float x=26*sin(t*12);
-            float y=139+42*t;
+            float y=147+34*t;
             c.translate(x,y); c.rotate(18*sin(t*10));
             box(-18,-11,18,12,5,0xffbd8054);
             box(-18,-13,18,8,5,0xffffd991);
@@ -601,7 +477,8 @@ final class Conservatory {
             for (int k=0;k<12;k++) {
                 float u=(t-k*.036f)*1.69f;
                 if (u<=0 || u>=1) continue;
-                float x=(k*17%58-29)*(1.2f-.2f*u), y=86+u*100;
+                // Direct the drops to the soil below the face.
+                float x=(k*17%58-29)*(1.2f-.2f*u), y=135+u*51;
                 if (action==0) {
                     start(x,y-8);path.cubicTo(x-13,y+9,x+13,y+9,x,y-8);
                     solid(0xff6fcbd9);stroke(1,0xfffff8dd);

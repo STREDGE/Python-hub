@@ -66,8 +66,8 @@ public final class Smoke extends Instrumentation {
             screen("choose garden tools", () -> {
                 ViewGroup plants = (ViewGroup)a.box.getChildAt(2);
                 String[] tools={"Лейка","Удобрение","Салфетка"};
-                String[] names={"Роза","Пион","Ромашка"};
-                click("Лейка");click("Пион");
+                String[] names={"Белая ромашка","Розовая ромашка","Фиолетовая ромашка"};
+                click("Лейка");click("Розовая ромашка");
                 check(a.read("garden.v1").isEmpty()||a.read("garden.v1").equals("0"),"Wrong tool counted");
                 for(int p: new int[]{1,0,2})for(int step=0; step<3; step++){
                     click(tools[(p+step)%3]);
@@ -81,7 +81,7 @@ public final class Smoke extends Instrumentation {
             capture("garden");
             screen("new plants",()->{
                 click("Посадить новые цветы");
-                click("Удобрение");click("Роза");
+                click("Удобрение");click("Белая ромашка");
                 check(a.read("garden.v1").equals("2"),"Garden did not change");
             });
             screen("unfinished garden",()->{
@@ -248,7 +248,7 @@ public final class Smoke extends Instrumentation {
             }
             screen("validation", () -> new Reflect(a).open("validate"));
             screen("grounding", () -> new Reflect(a).open("ground"));
-            ui(this::checkPaper);
+            ui(()->{checkPaper();checkRail(true);});
             capture("ground");
             screen("calendar on sticker", () -> {
                 check(a.box.findViewWithTag("ground-calendar")!=null,"Missing today's date");
@@ -412,6 +412,24 @@ public final class Smoke extends Instrumentation {
             if(!ready[0])android.os.SystemClock.sleep(24);
         }
         check(ready[0],"Unmeasured painting");
+    }
+
+    private void checkRail(boolean initial){
+        View sheet=a.box.findViewWithTag("instruction-sheet");
+        View controls=a.getWindow().getDecorView().findViewWithTag("practice-controls");
+        int[] point=new int[2];
+        controls.getLocationInWindow(point);
+        int start=point[1];
+        sheet.getLocationInWindow(point);
+        int gap=start-point[1]-sheet.getHeight();
+        check(controls.getHeight()>=a.dp(47) && gap<=a.dp(19),"Controls too far from the instructions: "+gap);
+        if(initial){
+            View calendar=a.box.findViewWithTag("ground-calendar");
+            calendar.getLocationInWindow(point);
+            check(gap>=0 && point[1]>=start+controls.getHeight(),"Start should be above the calendar");
+        }else if(a.box.getHeight()<=((View)a.box.getParent()).getHeight()){
+            check(gap>=0,"Controls overlap instructions");
+        }
     }
 
     private void checkPaper(){
@@ -946,7 +964,24 @@ public final class Smoke extends Instrumentation {
     }
 
     private void motionPreview() throws Throwable {
-        String[] scenes={"tea","hug","smell","music"};
+        Bitmap feelings=Bitmap.createBitmap(900,660,Bitmap.Config.ARGB_8888);
+        ui(()->{
+            String[] labels={"Гнев","Стыд","Грусть","Страх","Радость","Вина"};
+            Canvas c=new Canvas(feelings);
+            c.drawColor(0xfffaf3e5);
+            android.graphics.Paint text=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            text.setColor(0xff3f502e);
+            text.setTextAlign(android.graphics.Paint.Align.CENTER);
+            text.setTextSize(32);
+            for(int n=0;n<6;n++){
+                c.save();c.translate((n%3)*300,330*(n/3));
+                a.art.get((n+5)%4).draw(c,300,270,.1f,n);
+                c.drawText(labels[n],150,301,text);
+                c.restore();
+            }
+        });
+        writeImage("expressions",feelings);
+        String[] scenes={"tea","hug","smell","listen"};
         int[] heroes={3,0,2,1};
         int[] backgrounds={0xfff8ead8,0xffe6ebd9,0xfff1e7d2,0xfff4e0d4};
         for(int i=0;i<40;i++){
@@ -970,7 +1005,7 @@ public final class Smoke extends Instrumentation {
             Canvas body=new Canvas(muscles);body.drawColor(0xffecf3dc);body.scale(.8f,.8f);
             for(int n=0;n<6;n++){
                 body.save();body.translate(n%3*200-60,n/3*210);
-                Muscle.draw(body,n,i<20,(i%20)*.15f);
+                Muscle.draw(body,a,n,i<20,(i%20)*.15f);
                 body.restore();
                 if(n==5)continue;
                 action.save();
@@ -1040,6 +1075,33 @@ public final class Smoke extends Instrumentation {
                 check(a.box.findViewWithTag("feeling-support")!=null && a.box.findViewWithTag("feeling-question-0")==null,"Support missing");
                 check(a.entries().length()==n,"Premature save");
             });
+            if(name.equals("Гнев")){
+                capture("anger");
+                screen("optional private reflection",()->{
+                    click("Взять паузу");
+                    TextView edit=a.box.findViewWithTag("feeling-reflection");
+                    check(edit!=null && !a.box.findViewWithTag("keep-reflection").isEnabled(),"Missing optional reflection");
+                    edit.setText("Можно ответить чуть позже.");
+                    click("К поддержке");click("Взять паузу");
+                    check(find(a.box,"Можно ответить чуть позже.")!=null,"Missing draft");
+                    JSONArray all=a.entries();
+                    check(!all.getJSONObject(all.length()-1).has("reflections"),"Saved a private draft automatically");
+                });
+                capture("angernote");
+                screen("save and update same practice",()->{
+                    int count=a.entries().length();
+                    click("Сохранить в дневник");
+                    check(!a.box.findViewWithTag("keep-reflection").isEnabled(),"Can duplicate note");
+                    ((TextView)a.box.findViewWithTag("feeling-reflection")).setText("Сначала сделаю паузу.");
+                    click("Обновить заметку");
+                    JSONArray all=a.entries();
+                    JSONObject item=all.getJSONObject(count-1);
+                    JSONObject thoughts=item.getJSONObject("reflections");
+                    check(all.length()==count && item.optBoolean("started") && thoughts.length()==1 &&
+                          thoughts.getString("Гнев · Взять паузу").equals("Сначала сделаю паузу."),"Note changed the session");
+                    click("К поддержке");
+                });
+            }
             if(name.equals("Грусть"))capture("fearsad");
             if(name.equals("Страх")){
                 capture("feelinghelp");
@@ -1142,6 +1204,7 @@ public final class Smoke extends Instrumentation {
         screen("sipping",()->click("Дальше"));
         capture("sip");
         screen("smelling",()->click("Дальше"));
+        ui(()->checkRail(false));
         capture("scent");
         for(String shot:new String[]{"sound","feet","touch"}){screen(shot,()->click("Дальше"));capture(shot);}
         screen("a drink for two",()->{new Practice(a).open("joy");click("2 мин · Налить любимый напиток и согреть ладони");});

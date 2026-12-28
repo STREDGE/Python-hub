@@ -14,9 +14,9 @@ import android.widget.TextView;
 
 /** Short visual labels only. The full practice name still identifies each journal entry. */
 final class PracticeMenu {
-    private static final int SAGE=0, PEACH=1, LAKE=2, HONEY=3, ROSE=4, LILAC=5;
-    private static final int[] PAPER={0xffdde8cd,0xfff6d8bc,0xffd4e5e6,0xfff5e4b7,0xfff0d7d1,0xffe6ddeb};
-    private static final int[] INK={0xff385535,0xff7c4027,0xff285668,0xff715020,0xff803f47,0xff624460};
+    private static final int SAGE=0, PEACH=1, LINEN=2, HONEY=3;
+    private static final int[] PAPER={0xffdce9c9,0xfff5d5b3,0xfff2e6d4,0xfff6e5ad};
+    private static final int[] INK={0xff364f2d,0xff773f25,0xff5e492c,0xff694a18};
 
     static void open(MainActivity a,int best) {
         a.page("",a::home);
@@ -36,23 +36,23 @@ final class PracticeMenu {
         Tiles body = group(a,"Дыхание и тело",INK[SAGE]);
         body.tile(0,"Дыхание",R.drawable.tile_breathe,SAGE);
         body.tile(3,"Отдых мышц",R.drawable.tile_relax,PEACH);
-        body.tile(4,"Движение",R.drawable.tile_move,LAKE);
+        body.tile(4,"Движение",R.drawable.tile_move,HONEY);
 
         Tiles focus = group(a,"Переключить внимание",0xff70422c);
         focus.tile(5,"Найди цвет",R.drawable.tile_color,HONEY);
-        focus.tile(6,"Найди меня",R.drawable.tile_find,LAKE);
-        focus.tile(14,"Найди цифру",R.drawable.tile_digit,LILAC);
+        focus.tile(6,"Найди меня",R.drawable.tile_find,LINEN);
+        focus.tile(14,"Найди цифру",R.drawable.tile_digit,SAGE);
         focus.tile(7,"Щенок",R.drawable.tile_puppy,PEACH);
         focus.tile(8,"Зимний сад",R.drawable.tile_garden,SAGE);
-        focus.tile(11,"Три в ряд",R.drawable.tile_match,ROSE);
+        focus.tile(11,"Три в ряд",R.drawable.tile_match,LINEN);
 
-        Tiles care = group(a,"Время для себя",0xff673d4c);
-        care.tile(1,"5–4–3–2–1",R.drawable.tile_ground,LAKE);
-        care.tile(2,"Ощущения",R.drawable.tile_feather,LILAC);
-        care.tile(10,"Малый шаг",R.drawable.tile_steps,HONEY);
-        care.tile(9,"Мои чувства",R.drawable.tile_feelings,ROSE);
-        care.tile(12,"Что нужно?",R.drawable.tile_needs,SAGE);
-        care.tile(13,"Чуть легче",R.drawable.tile_moment,PEACH);
+        Tiles care = group(a,"Время для себя",0xff574d2c);
+        care.tile(1,"5–4–3–2–1",R.drawable.tile_ground,LINEN);
+        care.tile(2,"Ощущения",R.drawable.tile_feather,HONEY);
+        care.tile(10,"Малый шаг",R.drawable.tile_steps,PEACH);
+        care.tile(9,"Мои чувства",R.drawable.tile_feelings,SAGE);
+        care.tile(12,"Что нужно?",R.drawable.tile_needs,PEACH);
+        care.tile(13,"Чуть легче",R.drawable.tile_moment,HONEY);
 
         Button everyday=a.button("Не хочу делать упражнения",()->new Everyday(a).open());
         everyday.setMinHeight(a.dp(50));

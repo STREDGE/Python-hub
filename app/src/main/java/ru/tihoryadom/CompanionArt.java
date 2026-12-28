@@ -13,6 +13,7 @@ final class CompanionArt {
     private final Paint trim=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path[] parts;
     private final int kind;
+    private final Bitmap sheet;
     private final boolean available;
     private static final float[] HEIGHT={910,910,890,805}, CENTER={362,1094,355,1125};
     private static final float[] FLOOR={906,910,900,888};
@@ -112,7 +113,7 @@ final class CompanionArt {
     }
 
     private CompanionArt(int index,Bitmap image){
-        kind=index;
+        kind=index;sheet=image;
         available=image!=null;
         parts=switch(index){case 0->mint();case 1->flame();case 2->daisy();default->snail();};
         if(image!=null){
@@ -154,7 +155,75 @@ final class CompanionArt {
         }
     }
 
-    void draw(Canvas c,int width,int height,float t){
+    boolean feltHead(Canvas c,float t){
+        if(!available)return false;
+        if(kind==0)part(c,2,2.1f*(float)Math.sin(t),385,800,false);
+        else if(kind==2)part(c,1,4*(float)Math.sin(t),365,472,false);
+        else pose(c,t,false);
+        return true;
+    }
+
+    private Path bloomFace,leaf;
+    private Paint blushPetals,violetPetals,pollen;
+
+    private void botanical(){
+        if(bloomFace!=null)return;
+        bloomFace=contour(229,369, 229,294,294,230,369,226,
+            450,222,516,276,517,346, 521,423,452,489,370,490,
+            289,493,227,447,229,369);
+        blushPetals=new Paint(wool);
+        blushPetals.setColorFilter(new LightingColorFilter(0xffffc5ea,0xff060420));
+        violetPetals=new Paint(wool);
+        violetPetals.setColorFilter(new LightingColorFilter(0xffba9bf9,0xff030020));
+        leaf=contour(513,617, 560,554,565,493,664,469, 640,556,641,570,513,617);
+        pollen=new Paint(Paint.ANTI_ALIAS_FLAG);
+        pollen.setShader(new RadialGradient(356,317,173,new int[]{0x28fff483,0x24e6a233,0x996c310a},
+            new float[]{0,.54f,1},Shader.TileMode.CLAMP));
+    }
+
+    void gardenBloom(Canvas c,float x,float y,float diameter,int variant,float tilt){
+        if(kind!=2 || !available || diameter<=0)return;
+        botanical();
+        float k=diameter/660f;
+        c.save();c.translate(x,y);c.rotate(tilt);c.scale(k,k);c.translate(-373,-357);
+        Paint petals=variant==1?blushPetals:variant==2?violetPetals:wool;
+        c.drawPath(parts[1],petals);
+        if(petals!=wool)c.drawPath(bloomFace,wool);
+        c.restore();
+    }
+
+    void sprig(Canvas c,float x,float y,float angle,float scale){
+        if(!available || kind!=2)return;
+        botanical();
+        c.save();c.translate(x,y);c.rotate(angle);c.scale(scale,scale);c.translate(-513,-617);
+        c.drawPath(leaf,wool);c.restore();
+    }
+
+    // The small flower uses the same fibres as the companion's crown and leaves.
+    void flower(Canvas c,float x,float y,float tilt){
+        if(!available || kind!=2)return;
+        botanical();
+        c.save();c.translate(x,y);c.rotate(tilt);c.scale(.086f,.08f);c.translate(-373,-357);
+        trim.setStyle(Paint.Style.STROKE);trim.setColor(0xfffef5da);trim.setStrokeWidth(18);
+        c.drawPath(parts[1],trim);
+        c.drawPath(parts[1],wool);
+        c.save();c.clipPath(bloomFace);c.translate(373,357);c.scale(4,4);
+        c.translate(-351,-290);c.drawRect(309,248,393,332,wool);c.restore();
+        c.drawPath(bloomFace,pollen);
+        trim.setStyle(Paint.Style.FILL);
+        for(int i=1;i<=27;i++){
+            double angle=i*2.40;float radius=21*(float)Math.sqrt(i);
+            float dx=373+radius*(float)Math.cos(angle),dy=357+radius*(float)Math.sin(angle);
+            trim.setColor(0x80672e08);c.drawCircle(dx,dy,7,trim);
+            trim.setColor(0xbaffdc6d);c.drawCircle(dx-2,dy-4,6,trim);
+        }
+        c.restore();
+    }
+
+    void draw(Canvas c,int width,int height,float t){draw(c,width,height,t,-1);}
+
+    private FeltFace face;
+    void draw(Canvas c,int width,int height,float t,int emotion){
         if(!available){
             trim.setColor(QuietActivity.MOSS);trim.setTextSize(width*.19f);
             trim.setTextAlign(Paint.Align.CENTER);c.drawText(NAMES[kind],width*.5f,height*.6f,trim);return;
@@ -171,6 +240,10 @@ final class CompanionArt {
         trim.setStyle(Paint.Style.STROKE);trim.setStrokeWidth(18);trim.setColor(0xfffff6dc);
         pose(c,t,true);
         pose(c,t,false);
+        if(emotion>=0 && emotion!=4){
+            if(face==null)face=new FeltFace(sheet,kind);
+            face.draw(c,emotion,t);
+        }
         if(kind==1){
             float heat=(float)Math.sin(t*2);
             trim.setStyle(Paint.Style.FILL);

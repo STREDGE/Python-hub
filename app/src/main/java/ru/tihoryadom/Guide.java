@@ -105,7 +105,7 @@ final class Guide {
         strip.setDividerPadding(a.dp(11));
         area.addView(strip,-2,-2);
         String first=buttons[0].getText().toString();
-        boolean pinned=first.isEmpty() || first.equals("Дальше") || first.equals("Начать")
+        boolean pinned=first.isEmpty() || first.equals("Дальше")
                 || first.equals("Как я сейчас?") || first.equals("Пропустить шаг");
         for(Button b:buttons){
             if(b.getParent()!=null)((ViewGroup)b.getParent()).removeView(b);
@@ -140,8 +140,15 @@ final class Guide {
             strip.addView(b,new LinearLayout.LayoutParams(-2,-2,1));
         }
         if(pinned){
-            // Place navigation outside the scrolling instructions, also above the soft keyboard.
-            LinearLayout shell=(LinearLayout)a.box.getParent().getParent();
+            // Wrap short pages around their content. Only a long page (or keyboard)
+            // consumes the viewport, with the controls still outside the scroll area.
+            ScrollView scroll=(ScrollView)a.box.getParent();
+            LinearLayout shell=(LinearLayout)scroll.getParent();
+            ViewGroup.LayoutParams bounds=shell.getLayoutParams();
+            bounds.height=ViewGroup.LayoutParams.WRAP_CONTENT;
+            shell.setLayoutParams(bounds);
+            scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,-2,1));
+            a.box.setPadding(a.box.getPaddingLeft(),a.box.getPaddingTop(),a.box.getPaddingRight(),a.dp(5));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
             lp.setMargins(a.dp(13),a.dp(6),a.dp(13),a.dp(12));
             shell.addView(area,lp);

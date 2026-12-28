@@ -449,6 +449,15 @@ final class Journal {
             if (lines.length() > 0) lines.append("\n\n");
             lines.append(LABELS[i]).append("\n").append(s);
         }
+        JSONObject reflections=e.optJSONObject("reflections");
+        if(reflections!=null){
+            java.util.Iterator<String> names=reflections.keys();
+            while(names.hasNext()){
+                String step=names.next();
+                if(lines.length()>0)lines.append("\n\n");
+                lines.append(step).append("\n").append(reflections.optString(step));
+            }
+        }
         if (lines.length() > 0) a.card(lines.toString());
         if (!diary && !meeting) {
             a.soft(change.isEmpty() ? "Отметить результат" : "Изменить результат", () -> outcome(e, back));

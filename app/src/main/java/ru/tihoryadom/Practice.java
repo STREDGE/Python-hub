@@ -465,7 +465,7 @@ final class Practice {
                 paint.setTextSize(27f);
                 c.drawText(Integer.toString(Math.min(step.seconds, (int) t + 1)), 160, 114, paint);
             } else if (session.relaxing) {
-                Muscle.draw(c,step.pose,session.index % 2 == 0 && !session.paused,animate && motion?t:2f);
+                Muscle.draw(c,a,step.pose,session.index % 2 == 0 && !session.paused,animate && motion?t:2f);
             } else {
                 flower(.85f, true);
             }

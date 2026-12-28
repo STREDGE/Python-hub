@@ -62,13 +62,14 @@ final class Reflect {
         String intro = "Почувствуй стопы на полу или опору под спиной.";
         String prompt = "Оглянись. Где ты сейчас? Какой сегодня день?";
         Guide.note(a, "Найди опору", intro, prompt);
-        calendar(today, date);
         controls(a.button("Начать", () -> { clock = new GroundClock(a); step(0); }), intro + " " + prompt + " Сегодня " + date + ".");
+        calendar(today, date);
     }
 
     private void calendar(LocalDate today, String date) {
         LinearLayout row = new LinearLayout(a);
         row.setGravity(Gravity.CENTER_HORIZONTAL);
+        row.setPadding(0,a.dp(9),0,0);
         LinearLayout sheet = new LinearLayout(a);
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setBackground(a.shape(0xfffffaec, 15, 0x55836a45));

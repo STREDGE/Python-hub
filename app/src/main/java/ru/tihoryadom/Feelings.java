@@ -62,6 +62,8 @@ final class Feelings {
     private final MainActivity a;
     private final String[] detail={"","","","","",""};
     private final String[][] drafts=new String[6][3];
+    private final java.util.Map<String,String> thoughts=new java.util.HashMap<>();
+    private final java.util.Map<String,String> saved=new java.util.HashMap<>();
 
     Feelings(MainActivity a){this.a=a;}
 
@@ -98,8 +100,13 @@ final class Feelings {
     }
 
     private String other="";
+    private void expression(String scene,int choice){
+        Together buddy=a.box.findViewWithTag("together-"+scene);
+        if(buddy!=null)buddy.feeling(choice);
+    }
     private void refine(int choice){
         a.practicePage(choice<0?"Пока не знаю":NAMES[choice],this::open,"write");
+        expression("write",choice);
         Guide.note(a,null,choice<0?"Можно пока не называть чувство":"Хочешь описать точнее?");
         EditText words=field("Что замечаешь прямо сейчас?","Свои слова, если хочется",choice<0?other:detail[choice],
             value->{if(choice<0)other=value;else detail[choice]=value;});
@@ -119,6 +126,7 @@ final class Feelings {
         if(a.companions.current()!=null){
             Together buddy=new Together(a,"care");
             buddy.guest((choice+5)%4);
+            buddy.feeling(choice);
             a.add(buddy,126);
         }
         a.text("Что тебе сейчас ближе?");
@@ -138,7 +146,7 @@ final class Feelings {
     private void act(int choice,Support help,boolean talk){
         a.practicePage(choice<0?"Пока не знаю":NAMES[choice],()->support(choice),talk?"talk":help.scene);
         Together buddy=a.box.findViewWithTag("together-"+(talk?"talk":help.scene));
-        if(buddy!=null)buddy.guest(!talk && choice==3 ? 0 : (choice+6)%4);
+        if(buddy!=null){buddy.guest(!talk && choice==3 ? 0 : (choice+6)%4);buddy.feeling(choice);}
         if(talk){
             String start="Выбери человека, с которым тебе спокойно. Можно начать с таких слов.";
             Guide.note(a,"Слова для разговора",start,"«"+help.message+"»");
@@ -150,11 +158,44 @@ final class Feelings {
             Guide.note(a,help.action,help.start,help.next);
             a.say(help.start+" "+help.next);
         }
+        if(choice==0 && !talk)
+            a.text("Пауза даёт время заметить, что для тебя важно, и выбрать, как об этом сказать.");
+        String key=(choice<0?"Пока не знаю":NAMES[choice])+" · "+(talk?"Слова для разговора":help.action);
+        reflection(key);
         Guide.rail(a,a.soft("К поддержке",()->support(choice)),a.button("Как я сейчас?",a::finishExercise));
+    }
+
+    private void reflection(String key){
+        EditText edit=field("Что важно запомнить?","Моя заметка, если хочется",thoughts.getOrDefault(key,""),
+                words->thoughts.put(key,words));
+        edit.setTag("feeling-reflection");
+        Button keep=a.soft("Сохранить в дневник",()->{});
+        keep.setTag("keep-reflection");
+        Runnable refresh=()->{
+            String value=edit.getText().toString().trim();
+            boolean current=value.equals(saved.get(key));
+            keep.setText(current?"Сохранено в дневнике":saved.containsKey(key)?"Обновить заметку":"Сохранить в дневник");
+            keep.setEnabled(!current && !value.isEmpty());
+            keep.setAlpha(current || !value.isEmpty()?1f:.68f);
+        };
+        edit.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){refresh.run();}
+            public void afterTextChanged(android.text.Editable e){}
+        });
+        keep.setOnClickListener(v->{
+            String words=edit.getText().toString().trim();
+            if(!a.saveReflection(key,words)){a.toast("Не удалось сохранить заметку.");return;}
+            saved.put(key,words);
+            refresh.run();
+            a.toast("Заметка в дневнике");
+        });
+        refresh.run();
     }
 
     private void questions(int choice){
         a.practicePage(NAMES[choice],()->support(choice),"care");
+        expression("care",choice);
         String extra=detail[choice].trim();
         if(!extra.isEmpty())a.card(extra);
         Guide.note(a,null,"Можно ответить мысленно или записать то, чем хочется поделиться.");

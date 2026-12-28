@@ -90,6 +90,25 @@ public final class MainActivity extends QuietActivity {
         }catch(JSONException e){throw new IllegalStateException(e);}
     }
 
+    // Save only a requested reflection. A note never ends the session or changes its score.
+    boolean saveReflection(String step,String words){
+        if(sessionId==null || words.trim().isEmpty() || !storageAvailable())return false;
+        JSONArray all=entries();
+        for(int i=all.length()-1;i>=0;i--){
+            JSONObject item=all.optJSONObject(i);
+            if(item==null || !sessionId.equals(item.optString("session")))continue;
+            try{
+                JSONObject notes=item.optJSONObject("reflections");
+                if(notes==null)notes=new JSONObject();
+                notes.put(step,words.trim());
+                item.put("reflections",notes);
+                replaceEntries(all);
+                return storageAvailable();
+            }catch(JSONException error){return false;}
+        }
+        return false;
+    }
+
     // The automatic entry and an optional handwritten note belong to one practice.
     private void updateLog(int after,String change,String note,boolean meeting){
         JSONArray data=entries();
