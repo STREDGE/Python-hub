@@ -780,7 +780,7 @@ public final class Smoke extends Instrumentation {
         long until=android.os.SystemClock.uptimeMillis()+timeout;
         boolean[] seen={false};
         while(android.os.SystemClock.uptimeMillis()<until){
-            ui(()->seen[0]=find(a.box,label)!=null);
+            ui(()->seen[0]=find(a.getWindow().getDecorView(),label)!=null);
             if(seen[0])return;
             android.os.SystemClock.sleep(90);
         }
